@@ -15,6 +15,7 @@ import Setup from './screens/Setup';
 import NewBatch from './screens/NewBatch';
 import CloseBatch from './screens/CloseBatch';
 import Farms from './screens/Farms';
+import { FarmBar } from './ui/farmBar';
 import FeedLotForm from './screens/FeedLotForm';
 import FeedIssueForm from './screens/FeedIssueForm';
 import Feed from './screens/Feed';
@@ -52,8 +53,9 @@ function Shell() {
     <div className={`shell${head ? ' wide' : ''}`}>
       <BottomNav />
       <div className="main">
+        <FarmBar key={`bar-${session.farm.id}`} />
         {/* Keyed by farm: switching farms remounts every screen, so nothing from the previous farm stays on screen. */}
-        <Routes key={session.farm.id}>
+        <Routes key={`routes-${session.farm.id}`}>
           <Route path="/today" element={<Today />} />
           <Route path="/history" element={<History />} />
           <Route path="/log/:hb/:day" element={<DailyLog />} />

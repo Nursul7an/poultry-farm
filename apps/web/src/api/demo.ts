@@ -98,7 +98,7 @@ function seed(now = new Date()): DemoState {
   prices.push({ kind: 'feed', refId: 'lot-1', unitPrice: 42000 }, { kind: 'feed', refId: 'lot-2', unitPrice: 38000 });
   hbs.forEach((hb, i) => {
     ([[0, 'lot-1', 6500], [8, 'lot-2', 7500], [15, 'lot-2', 8000], [21, 'lot-3', 8000]] as const).forEach(([d, lot, kg]) => {
-      feedIssues.push({ id: `iss-${hb.id}-${d}`, lotId: lot, houseBatchId: hb.id, issuedOn: addDays(placedOn, d), kg, note: null, createdAt: created, createdBy: by(i) });
+      feedIssues.push({ id: `iss-${hb.id}-${d}`, lotId: lot, houseId: hb.houseId, houseBatchId: hb.id, issuedOn: addDays(placedOn, d), kg, note: null, createdAt: created, createdBy: by(i) });
     });
     health.push({ id: `vac-${hb.id}-0`, houseBatchId: hb.id, kind: 'vaccination', eventOn: placedOn, product: 'Ньюкасл + ИБ', method: 'спрей', createdAt: created, createdBy: by(i) });
     health.push({ id: `vac-${hb.id}-14`, houseBatchId: hb.id, kind: 'vaccination', eventOn: addDays(placedOn, 14), product: 'Гамборо', method: 'с водой', createdAt: created, createdBy: by(i) });
@@ -417,7 +417,7 @@ export class DemoApi implements Api {
     return this.net((): OpsBundle => {
       const ok = (r: { houseBatchId: string }) => ids.includes(r.houseBatchId) && this.canHb(this.me(), r.houseBatchId);
       const c = <T,>(xs: T[]) => xs.map((x) => ({ ...x }));
-      return { feed: c(this.s.feed.filter(ok)), health: c(this.s.health.filter(ok)), weighings: c(this.s.weighings.filter(ok)), handovers: c(this.s.handovers.filter(ok)), issues: c((this.s.feedIssues ?? []).filter(ok)) };
+      return { feed: c(this.s.feed.filter(ok)), health: c(this.s.health.filter(ok)), weighings: c(this.s.weighings.filter(ok)), handovers: c(this.s.handovers.filter(ok)), issues: c((this.s.feedIssues ?? []).filter((i) => (i.houseBatchId ? ok({ houseBatchId: i.houseBatchId }) : (this.me().role === 'head' || this.me().houseIds.includes(i.houseId))))) };
     });
   }
   // ------------------------------------------------------------ feed warehouse (mirror 20261128000004_farms_and_feed.sql)
@@ -457,10 +457,17 @@ export class DemoApi implements Api {
         }
         case 'feed_issue': {
           const is = p as FeedIssue;
+          if (!(u.role === 'head' || u.houseIds.includes(is.houseId))) throw new ApiError('FORBIDDEN');
+          if (is.houseBatchId && this.s.hbs.find((h) => h.id === is.houseBatchId)?.houseId !== is.houseId) throw new ApiError('FORBIDDEN');
           if (!(this.s.feedLots ?? []).some((l) => l.id === is.lotId)) throw new ApiError('VALIDATION', 'Поставка не найдена');
           const lot = this.s.feedLots!.find((l) => l.id === is.lotId)!;
           if (is.kg > lot.kg - this.issuedFrom(lot.id, is.id)) throw new ApiError('LOT_EMPTY');
-          return upsert((this.s.feedIssues ??= []), is);
+          const list = (this.s.feedIssues ??= []);
+          const ex = list.find((x) => x.id === is.id);
+          this.checkWindow(u, ex, is.editReason);
+          const stored = { ...is, createdAt: ex?.createdAt ?? now, createdBy: ex?.createdBy ?? u.id };
+          if (ex) Object.assign(ex, stored); else list.push(stored);
+          this.save(); return { ...stored };
         }
         case 'handover': return upsert(this.s.handovers, p as Handover);
         case 'health': return upsert(this.s.health, p as HealthEvent, (r) => ({ ...r, earliestSlaughter: r.kind === 'treatment' ? earliestSlaughter(r.eventOn, r.courseDays ?? 1, r.withdrawalDays ?? 0) : null }));
@@ -487,6 +494,7 @@ export class DemoApi implements Api {
             const seq = Math.max(0, ...this.s.batches.filter((b) => b.houseId === house.id && this.s.hbs.find((h) => h.batchId === b.id)?.placedOn.startsWith(yr)).map((b) => b.seq)) + 1;
             const batch: DemoBatch = { id: `batch-${Date.now()}`, houseId: house.id, name, seq, status: 'open', openedAt: now, closedAt: null };
             this.s.batches.push(batch);
+            for (const i of this.s.feedIssues ?? []) if (i.houseId === p.houseId && !i.houseBatchId) i.houseBatchId = p.id; // feed waiting in the bin joins the batch
             hb = { id: p.id, houseId: p.houseId, batchId: batch.id, feedPhase: 'starter', feedPhaseSince: p.placedOn, catchAt: null, feedOffAt: null, catchOverrideReason: null, createdAt: now, createdBy: u.id, ...fields }; this.s.hbs.push(hb);
           }
           this.save(); return this.hbInfo(hb);

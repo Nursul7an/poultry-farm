@@ -179,3 +179,18 @@ a.chip { text-decoration: none; color: inherit; }
 .btn.disabled { opacity: .5; pointer-events: none; }
 .lot-option { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-bg-surface); cursor: pointer; }
 .lot-option.on { border-color: var(--color-accent); box-shadow: 0 0 0 2px #A9CADA; }
+
+/* Farm bar (director): which farm is open, one tap to switch */
+.farm-bar { position: relative; background: var(--color-bg-surface); border-bottom: 1px solid var(--color-border); z-index: 11; }
+.farm-bar-btn { width: 100%; display: flex; align-items: center; gap: 10px; padding: 6px 16px; min-height: 48px; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.farm-bar-name { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.farm-bar-switch { font-size: 14px; color: var(--color-accent); font-weight: 600; white-space: nowrap; }
+.farm-badge { flex: none; border-radius: 8px; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; letter-spacing: .02em; }
+.farm-menu { position: absolute; left: 8px; right: 8px; top: 100%; background: var(--color-bg-surface); border: 1px solid var(--color-border); border-radius: 14px; box-shadow: 0 12px 32px rgba(24,33,43,.18); padding: 8px; display: flex; flex-direction: column; gap: 4px; max-width: 520px; }
+.farm-menu-item { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 10px; border-radius: 10px; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.farm-menu-item:hover:not(:disabled) { background: var(--color-bg-subtle); }
+.farm-menu-item.current { background: #E6F0F4; cursor: default; }
+.farm-menu-all { display: flex; align-items: center; justify-content: center; min-height: 44px; border-top: 1px solid var(--color-border); margin-top: 4px; font-weight: 600; text-decoration: none; }
+.farm-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.farm-card { background: var(--color-bg-surface); border: 1px solid var(--color-border); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.farm-card.current { border-color: var(--color-accent); box-shadow: 0 0 0 2px #A9CADA; }

@@ -67,8 +67,8 @@ export interface FeedLot {
   producedOn: string | null; expiresOn: string | null; storage: string | null; note: string | null; editReason?: string | null;
   issuedKg?: number; leftKg?: number; createdAt?: string; createdBy?: string | null;
 }
-/** Feed taken from a warehouse lot to a block's running batch. */
-export interface FeedIssue { id: string; lotId: string; houseBatchId: string; issuedOn: string; kg: number; note: string | null; editReason?: string | null; createdAt?: string; createdBy?: string | null }
+/** Feed taken from a lot to a block; `houseBatchId` null = the block is empty, it joins the next batch there. */
+export interface FeedIssue { id: string; lotId: string; houseId: string; houseBatchId: string | null; issuedOn: string; kg: number; note: string | null; editReason?: string | null; createdAt?: string; createdBy?: string | null }
 
 export interface FarmEvent { at: string; houseBatchId: string; houseName: string; who: string | null; kind: string; refId: string; data: Record<string, any> }
 

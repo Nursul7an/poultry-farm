@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { addDays, dayOfAge, daysBetween, FEED_TYPE_RU, type FeedType } from '@farm/core';
 import { useLive, useSignedIn } from '../app';
-import type { FeedIssue, LogRecord } from '../api/types';
+import type { FeedIssue, LogRecord, MyHouse } from '../api/types';
 import { TopBar } from '../ui/parts';
 import { fmtDayShort, fmtInt, fmtNum } from '../ui/format';
 import { binOfBlock, expiryState, FEED_KIND_RU, fifo, useWarehouse } from '../ui/feedStock';
@@ -13,10 +13,13 @@ const NEXT: Partial<Record<FeedType, FeedType>> = { starter: 'grower', grower: '
 
 /** «Склад кормов»: the farm warehouse (deliveries with expiry), what each block has in its bin, and issuing feed. */
 export default function Feed() {
-  const { db, today, sync } = useSignedIn();
+  const { db, today, sync, session } = useSignedIn();
   const day = today();
   const { lots } = useWarehouse();
   const { houses } = useHouses();
+  const blocks = useLive(() => db.myHouses.toArray().then((x) => x.sort((a, b) => a.houseName.localeCompare(b.houseName))), [db], [] as MyHouse[]);
+  const loc = useLocation();
+  const issued = (loc.state as { issued?: string } | null)?.issued;
   const issues = useLive(() => db.feedIssues.toArray(), [db], [] as FeedIssue[]);
   const logs = useLive(() => db.logs.toArray(), [db], [] as LogRecord[]);
   const [showUsed, setShowUsed] = useState(false);
@@ -29,8 +32,9 @@ export default function Feed() {
 
   return (
     <>
-      <TopBar title="Склад кормов" sub={`На складе ${t(inStock.reduce((a, l) => a + l.left, 0))}`} />
+      <TopBar title="Склад кормов" sub={`${session.farm.name} · на складе ${t(inStock.reduce((a, l) => a + l.left, 0))}`} />
       <main className="content">
+        {issued && <div className="banner ok" role="status">Выдано: {issued}</div>}
         {expired.map((l) => <div key={l.id} className="banner bad" role="alert">Просрочен: {l.product ?? FEED_KIND_RU[l.feedType]} — {fmtInt(l.left)} кг, срок до {fmtDayShort(l.expiresOn!)}. Не выдавать без решения ветврача.</div>)}
         {soon.map((l) => <div key={l.id} className="banner warn">Скоро истекает: {l.product ?? FEED_KIND_RU[l.feedType]} — {fmtInt(l.left)} кг до {fmtDayShort(l.expiresOn!)} ({daysBetween(day, l.expiresOn!)} дн.). Выдавайте первым.</div>)}
 
@@ -40,7 +44,7 @@ export default function Feed() {
         </div>
         <div className="pad" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, paddingTop: 0 }}>
           <Link className="btn primary big" to="/feed/lot/new">+ Поступление</Link>
-          <Link className={`btn big${inStock.length ? '' : ' disabled'}`} to="/feed/issue" aria-disabled={!inStock.length}>Выдать в блок</Link>
+          <Link className="btn big" to="/feed/issue">Выдать в блок</Link>
         </div>
 
         <h2 className="pad" style={{ margin: 0, fontSize: 17 }}>На складе · первым выдавать сверху</h2>
@@ -66,28 +70,30 @@ export default function Feed() {
           {!inStock.length && <div className="row muted">Нет корма на складе</div>}
         </div>
 
-        {!!houses.length && (
+        {!!blocks.length && (
           <>
             <h2 className="pad" style={{ margin: 0, fontSize: 17 }}>В бункерах блоков</h2>
             <div className="section">
-              {houses.map((h) => {
-                const bin = binOfBlock(issues.filter((i) => i.houseBatchId === h.houseBatchId), logs.filter((l) => l.houseBatchId === h.houseBatchId), day);
+              {blocks.map((b) => {
+                const h = houses.find((x) => x.houseId === b.houseId);
+                // In the bin: feed issued to the block for its running batch (or waiting for the next one) − fed per daily logs.
+                const mine = issues.filter((i) => i.houseId === b.houseId && (h ? i.houseBatchId === h.houseBatchId || !i.houseBatchId : !i.houseBatchId));
+                const bin = binOfBlock(mine, h ? logs.filter((l) => l.houseBatchId === h.houseBatchId) : [], day);
+                const next = h ? NEXT[(h.feedPhase ?? 'starter') as FeedType] : undefined;
                 return (
-                  <div key={h.houseBatchId} className="row" style={{ gap: 12 }}>
+                  <div key={b.houseId} className="row" style={{ gap: 12 }}>
                     <span style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-                      <b style={{ fontWeight: 600 }}>{h.houseName}</b>
-                      <span className="small muted">Рацион: {FEED_TYPE_RU[(h.feedPhase ?? 'starter') as FeedType]}</span>
+                      <b style={{ fontWeight: 600 }}>{b.houseName}</b>
+                      <span className="small muted">{h ? `Рацион: ${FEED_TYPE_RU[(h.feedPhase ?? 'starter') as FeedType]}` : 'Пустой — корм войдёт в следующую партию'}</span>
                     </span>
                     <span className="num" style={{ textAlign: 'right' }}>
                       <b className={bin.left < 0 ? 'warn-t' : ''}>{fmtInt(Math.max(0, bin.left))} кг</b><br />
                       <span className={`small ${bin.daysLeft != null && bin.daysLeft < 2 ? 'warn-t' : 'muted'}`}>{bin.daysLeft != null ? `на ${fmtNum(Math.max(0, bin.daysLeft))} дн.` : '—'}</span>
                     </span>
-                    {NEXT[(h.feedPhase ?? 'starter') as FeedType] && feedDueTask(h.feedPhase as FeedType | undefined, dayOfAge(h.placedOn, day), day) && (
-                      <button className="btn" onClick={() => void sync.saveOp('phase', { houseBatchId: h.houseBatchId, phase: NEXT[(h.feedPhase ?? 'starter') as FeedType], since: day })}>
-                        → {FEED_TYPE_RU[NEXT[(h.feedPhase ?? 'starter') as FeedType]!]}
-                      </button>
+                    {h && next && feedDueTask(h.feedPhase as FeedType | undefined, dayOfAge(h.placedOn, day), day) && (
+                      <button className="btn" onClick={() => void sync.saveOp('phase', { houseBatchId: h.houseBatchId, phase: next, since: day })}>→ {FEED_TYPE_RU[next]}</button>
                     )}
-                    <Link className="btn" to={`/feed/issue?hb=${h.houseBatchId}`}>Выдать</Link>
+                    <Link className="btn" to={`/feed/issue?house=${b.houseId}`}>Выдать</Link>
                   </div>
                 );
               })}

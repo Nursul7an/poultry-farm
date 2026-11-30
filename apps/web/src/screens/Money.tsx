@@ -46,7 +46,7 @@ export default function Money() {
   const myShares = batch ? split.shares.get(batch.id) ?? [] : [];
   const own = costs.filter((c) => batch && c.batchId === batch.id);
 
-  const feed = data?.ops.feed ?? [], issues = data?.ops.issues ?? [], treatments = (data?.ops.health ?? []).filter((e) => e.kind === 'treatment'), handovers = data?.ops.handovers ?? [];
+  const feed = data?.ops.feed ?? [], issues = (data?.ops.issues ?? []).filter((i) => i.houseBatchId === batch?.houseBatchId), treatments = (data?.ops.health ?? []).filter((e) => e.kind === 'treatment'), handovers = data?.ops.handovers ?? [];
   const money = batch ? batchMoney({
     chicks: [{ waybill: batch.waybill, price: price('chick', batch.id) }],
     // Feed: what was issued to this block from the warehouse, at each delivery's price (+ old per-block deliveries).

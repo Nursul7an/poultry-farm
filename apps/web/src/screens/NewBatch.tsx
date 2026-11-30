@@ -17,7 +17,7 @@ export default function NewBatch() {
   const { blocks } = useBlocks();
   const block = blocks?.find((b) => b.houseId === houseId);
   const head = session.role === 'head';
-  const [f, setF] = useState({ placedOn: today(), waybill: '', dead: '0', hatchery: '', parent: '', w0: '' });
+  const [f, setF] = useState({ placedOn: today(), waybill: '', dead: '0', hatchery: '', parent: '', w0: '', price: '' });
   const [number, setNumber] = useState<string | null>(null);
   const [editNo, setEditNo] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -40,11 +40,14 @@ export default function NewBatch() {
   async function save() {
     if (!placed || placed <= 0) { setErr('Укажите, сколько цыплят по накладной'); return; }
     if (!f.placedOn || f.placedOn > today()) { setErr('Проверьте дату посадки'); return; }
+    const chickPrice = head ? parseNum(f.price) : null;
+    if (chickPrice != null && (Number.isNaN(chickPrice) || chickPrice <= 0)) { setErr('Проверьте цену за цыплёнка'); return; }
     setBusy(true);
     const p: Placement = {
       id: crypto.randomUUID(), houseId, placedOn: f.placedOn, hatchery: f.hatchery.trim() || null, waybillCount: waybill, transportDead: Number.isNaN(dead) ? 0 : dead,
       placed, parentAgeWeeks: parseNum(f.parent), day0WeightG: parseNum(f.w0), cloacalT: null, cropFill: {},
       batchNumber: head && number && number !== block!.nextNumber ? number.trim() : null,
+      chickPrice,
     };
     try {
       await sync.saveOp('placement', p);
@@ -75,6 +78,12 @@ export default function NewBatch() {
           </div>
           <div className="grid2">{input('waybill', 'Цыплят по накладной')}{input('dead', 'Пали в дороге')}</div>
           <span className="num" aria-live="polite">{placed && placed > 0 ? <>Посажено: <b>{fmtInt(placed)}</b> · {fmtNum(placed / block.areaM2)} гол/м²</> : <span className="muted">Посажено: —</span>}</span>
+          {head && (
+            <>
+              <label className="field"><span>Цена за цыплёнка, сом</span><input className="input" inputMode="decimal" value={f.price} onChange={set('price')} /></label>
+              {waybill && parseNum(f.price) ? <span className="num">Сумма за цыплят: <b>{fmtInt(waybill * parseNum(f.price)!)} сом</b> ({fmtInt(waybill)} по накладной; павшие в дороге тоже оплачены)</span> : null}
+            </>
+          )}
           <details>
             <summary style={{ minHeight: 44, display: 'flex', alignItems: 'center', cursor: 'pointer' }}>Ещё: возраст родительского стада, масса суточного</summary>
             <div className="grid2" style={{ paddingTop: 8 }}>{input('parent', 'Возраст стада, нед.')}{input('w0', 'Масса суточного, г', 'decimal')}</div>

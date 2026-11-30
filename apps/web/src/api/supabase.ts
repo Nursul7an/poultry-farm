@@ -251,8 +251,16 @@ export class SupabaseApi implements Api {
       case 'weighing': return up('weighing', { id: p.id, house_batch_id: p.houseBatchId, weighed_on: p.weighedOn, method: p.method, samples_g: p.samplesG, group_total_g: p.groupTotalG ?? null, group_birds: p.groupBirds ?? null, edit_reason: p.editReason ?? null }, toWeighing);
       case 'feed_lot': return up('feed_lot', { id: p.id, received_on: p.receivedOn, feed_type: p.feedType, product: p.product ?? null, kg: p.kg, bags: p.bags ?? null, bag_kg: p.bagKg ?? null, produced_on: p.producedOn ?? null, expires_on: p.expiresOn ?? null, storage: p.storage ?? null, note: p.note ?? null, edit_reason: p.editReason ?? null }, toLot);
       case 'feed_issue': return up('feed_issue', { id: p.id, lot_id: p.lotId, house_id: p.houseId, house_batch_id: p.houseBatchId ?? null, issued_on: p.issuedOn, kg: p.kg, note: p.note ?? null, edit_reason: p.editReason ?? null }, toIssue);
-      case 'handover': return up('handover', { id: p.id, house_batch_id: p.houseBatchId, handed_on: p.handedOn, buyer: p.buyer, birds: p.birds, kg: p.kg, transport_dead: p.transportDead ?? 0, note: p.note ?? null, edit_reason: p.editReason ?? null }, toHandover);
-      case 'placement': return toHb(await this.call(() => this.sb.rpc('record_placement', { p: { id: p.id, house_id: p.houseId, placed_on: p.placedOn, hatchery: p.hatchery, waybill_count: p.waybillCount, transport_dead: p.transportDead, placed: p.placed, parent_age_weeks: p.parentAgeWeeks, day0_weight_g: p.day0WeightG, cloacal_t: p.cloacalT, crop_fill: p.cropFill, edit_reason: p.editReason ?? null, batch_number: p.batchNumber ?? null } }).single()));
+      case 'handover': {
+        const stored = await up('handover', { id: p.id, house_batch_id: p.houseBatchId, handed_on: p.handedOn, buyer: p.buyer, birds: p.birds, kg: p.kg, transport_dead: 0, note: p.note ?? null, edit_reason: p.editReason ?? null }, toHandover);
+        if (p.pricePerKg != null) await this.setPrice({ kind: 'sale', refId: p.id, unitPrice: p.pricePerKg });
+        return stored;
+      }
+      case 'placement': {
+        const hb = toHb(await this.call(() => this.sb.rpc('record_placement', { p: { id: p.id, house_id: p.houseId, placed_on: p.placedOn, hatchery: p.hatchery, waybill_count: p.waybillCount, transport_dead: p.transportDead, placed: p.placed, parent_age_weeks: p.parentAgeWeeks, day0_weight_g: p.day0WeightG, cloacal_t: p.cloacalT, crop_fill: p.cropFill, edit_reason: p.editReason ?? null, batch_number: p.batchNumber ?? null } }).single()));
+        if (p.chickPrice != null && hb.batchId) await this.setPrice({ kind: 'chick', refId: hb.batchId, unitPrice: p.chickPrice });
+        return hb;
+      }
       case 'phase': return toHb(await this.call(() => this.sb.rpc('set_feed_phase', { p_house_batch: p.houseBatchId, p_phase: p.phase, p_since: p.since }).single()));
       case 'catch': return toHb(await this.call(() => this.sb.rpc('set_catch_plan', { p_house_batch: p.houseBatchId, p_catch_at: p.catchAt, p_feed_off_at: p.feedOffAt, p_reason: p.reason }).single()));
     }

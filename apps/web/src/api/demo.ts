@@ -469,7 +469,12 @@ export class DemoApi implements Api {
           if (ex) Object.assign(ex, stored); else list.push(stored);
           this.save(); return { ...stored };
         }
-        case 'handover': return upsert(this.s.handovers, p as Handover);
+        case 'handover': {
+          const { pricePerKg, ...rec } = p as Handover;
+          const stored = upsert(this.s.handovers, { ...rec, transportDead: 0 } as Handover);
+          if (pricePerKg != null && u.role === 'head') { this.s.prices = this.s.prices.filter((x) => !(x.kind === 'sale' && x.refId === rec.id)).concat({ kind: 'sale', refId: rec.id, unitPrice: pricePerKg }); this.save(); }
+          return stored;
+        }
         case 'health': return upsert(this.s.health, p as HealthEvent, (r) => ({ ...r, earliestSlaughter: r.kind === 'treatment' ? earliestSlaughter(r.eventOn, r.courseDays ?? 1, r.withdrawalDays ?? 0) : null }));
         case 'weighing': return upsert(this.s.weighings, p as Weighing, (r) => {
           if (r.method === 'group') return { ...r, n: r.groupBirds, meanG: r.groupTotalG! / r.groupBirds!, sdG: null, cv: null };
@@ -497,6 +502,7 @@ export class DemoApi implements Api {
             for (const i of this.s.feedIssues ?? []) if (i.houseId === p.houseId && !i.houseBatchId) i.houseBatchId = p.id; // feed waiting in the bin joins the batch
             hb = { id: p.id, houseId: p.houseId, batchId: batch.id, feedPhase: 'starter', feedPhaseSince: p.placedOn, catchAt: null, feedOffAt: null, catchOverrideReason: null, createdAt: now, createdBy: u.id, ...fields }; this.s.hbs.push(hb);
           }
+          if (p.chickPrice != null && u.role === 'head') { this.s.prices = this.s.prices.filter((x) => !(x.kind === 'chick' && x.refId === hb.batchId)).concat({ kind: 'chick', refId: hb.batchId!, unitPrice: p.chickPrice }); }
           this.save(); return this.hbInfo(hb);
         }
         case 'phase': {

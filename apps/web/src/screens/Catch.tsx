@@ -23,7 +23,8 @@ export default function Catch() {
   const { houses, current, select } = useHouses();
   const { health, handovers } = useHouseOps(current?.houseBatchId);
   const [plan, setPlan] = useState({ date: '', time: '22:00', feedOff: '18:00', reason: '' });
-  const [h, setH] = useState({ buyer: '', birds: '', kg: '', dead: '0' });
+  const [h, setH] = useState({ buyer: '', birds: '', kg: '', price: '' });
+  const head = session.role === 'head';
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   useEffect(() => {
     setPlan({ date: catchDay(current?.catchAt, tz) ?? '', time: localTime(current?.catchAt, tz) || '22:00', feedOff: localTime(current?.feedOffAt, tz) || '18:00', reason: current?.catchOverrideReason ?? '' });
@@ -33,6 +34,7 @@ export default function Catch() {
   const until = withdrawalUntil(health.filter((e) => e.kind === 'treatment' && e.courseDays != null && e.withdrawalDays != null).map((e) => ({ startOn: e.eventOn, courseDays: e.courseDays!, withdrawalDays: e.withdrawalDays! })));
   const blocked = !!until && !!plan.date && plan.date < until;
   const birds = parseNum(h.birds), kg = parseNum(h.kg);
+  const saleSum = kg && parseNum(h.price) ? kg * parseNum(h.price)! : null;
 
   async function savePlan() {
     if (!plan.date) { setMsg({ ok: false, text: 'Выберите дату отлова' }); return; }
@@ -42,8 +44,10 @@ export default function Catch() {
   }
   async function saveHandover() {
     if (!h.buyer.trim() || !birds || !kg) { setMsg({ ok: false, text: 'Укажите покупателя, голов и кг' }); return; }
-    await sync.saveOp('handover', { id: crypto.randomUUID(), houseBatchId: current!.houseBatchId, handedOn: today(), buyer: h.buyer.trim(), birds, kg, transportDead: parseNum(h.dead) ?? 0, createdBy: session.userId });
-    setH({ buyer: h.buyer, birds: '', kg: '', dead: '0' });
+    const price = head ? parseNum(h.price) : null;
+    if (price != null && (Number.isNaN(price) || price <= 0)) { setMsg({ ok: false, text: 'Проверьте цену за кг' }); return; }
+    await sync.saveOp('handover', { id: crypto.randomUUID(), houseBatchId: current!.houseBatchId, handedOn: today(), buyer: h.buyer.trim(), birds, kg, pricePerKg: price, createdBy: session.userId });
+    setH({ buyer: h.buyer, birds: '', kg: '', price: h.price });
     setMsg({ ok: true, text: 'Сдача записана' });
   }
 
@@ -74,14 +78,14 @@ export default function Catch() {
         <section className="formrow" style={{ borderBottom: '1px solid var(--color-border)' }}>
           <span className="lbl">Сдача покупателю</span>
           <label className="field"><span>Покупатель</span><input className="input text" value={h.buyer} onChange={(e) => setH({ ...h, buyer: e.target.value })} /></label>
-          <div className="grid3">
+          <div className="grid2">
             <label className="field"><span>Голов</span><input className="input" inputMode="numeric" value={h.birds} onChange={(e) => setH({ ...h, birds: e.target.value })} /></label>
-            <label className="field"><span>Кг</span><input className="input" inputMode="decimal" value={h.kg} onChange={(e) => setH({ ...h, kg: e.target.value })} /></label>
-            <label className="field"><span>Пало в дороге</span><input className="input" inputMode="numeric" value={h.dead} onChange={(e) => setH({ ...h, dead: e.target.value })} /></label>
+            <label className="field"><span>Кг живого веса</span><input className="input" inputMode="decimal" value={h.kg} onChange={(e) => setH({ ...h, kg: e.target.value })} /></label>
           </div>
-          {birds && kg ? <span className="num">Средняя масса {fmtNum(kg / birds, 3)} кг</span> : null}
+          {head && <label className="field"><span>Цена за кг живого веса, сом</span><input className="input" inputMode="decimal" value={h.price} onChange={(e) => setH({ ...h, price: e.target.value })} /></label>}
+          {birds && kg ? <span className="num">Средняя масса {fmtNum(kg / birds, 3)} кг{head && saleSum ? <> · сумма <b>{fmtInt(saleSum)} сом</b></> : null}</span> : null}
           <button className="btn primary block" onClick={() => void saveHandover()}>Сохранить сдачу</button>
-          <span className="small muted">Цену и оплату вносит директор.</span>
+          <span className="small muted">{head ? 'Цена сохранится в «Деньги»; оплату отметьте там же.' : 'Цену и оплату вносит директор.'}</span>
         </section>
         <div className="section">
           {handovers.map((x) => <div className="row" key={x.id}><span className="num" style={{ width: 56 }}>{fmtDayShort(x.handedOn)}</span><span style={{ flex: 1 }}>{x.buyer}</span><span className="num">{fmtInt(x.birds)} гол. · {fmtInt(x.kg)} кг</span></div>)}

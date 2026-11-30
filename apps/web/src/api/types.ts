@@ -47,12 +47,18 @@ export interface HealthEvent {
   earliestSlaughter?: string | null; note?: string | null; editReason?: string | null; createdAt?: string; createdBy?: string | null;
 }
 export interface Weighing { id: string; houseBatchId: string; weighedOn: string; method: 'individual' | 'group'; samplesG: number[]; groupTotalG?: number | null; groupBirds?: number | null; n?: number | null; meanG?: number | null; sdG?: number | null; cv?: number | null; editReason?: string | null; createdAt?: string; createdBy?: string | null }
-export interface Handover { id: string; houseBatchId: string; handedOn: string; buyer: string; birds: number; kg: number; transportDead: number; note?: string | null; editReason?: string | null; createdAt?: string; createdBy?: string | null }
+export interface Handover {
+  id: string; houseBatchId: string; handedOn: string; buyer: string; birds: number; kg: number; transportDead?: number; note?: string | null; editReason?: string | null; createdAt?: string; createdBy?: string | null;
+  /** Director only: sale price per kg of live weight, saved to «Деньги» with the record (never shown to workers). */
+  pricePerKg?: number | null;
+}
 export interface Placement {
   id: string; houseId: string; placedOn: string; hatchery?: string | null; waybillCount?: number | null; transportDead: number; placed: number;
   parentAgeWeeks?: number | null; day0WeightG?: number | null; cloacalT?: number | null; cropFill: Record<string, number>; editReason?: string | null;
   /** Only for a new batch, director only: own number instead of the automatic one. */
   batchNumber?: string | null;
+  /** Director only: purchase price per chick (по накладной), saved to «Деньги» with the record. */
+  chickPrice?: number | null;
 }
 export interface PhaseChange { houseBatchId: string; phase: 'starter' | 'grower' | 'finisher'; since: string }
 export interface CatchPlan { houseBatchId: string; catchAt: string; feedOffAt: string | null; reason: string | null }

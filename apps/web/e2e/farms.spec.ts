@@ -26,14 +26,14 @@ test('director creates a second farm (own setup), the farm bar shows which farm 
   await form.getByRole('button', { name: 'Создать и открыть ферму' }).click();
   await expect(page).toHaveURL(/\/setup$/);
   await expect(page.getByRole('button', { name: 'Ферма: Ферма Ак-Суу. Сменить ферму' })).toBeVisible();
-  await expect(page.locator('.farm-bar')).toHaveCount(1); // the previous farm's bar must not stay
+  await expect(page.locator('.farm-switch')).toHaveCount(1); // only the open farm, once
   await expect(page.getByLabel('Название фермы')).toHaveValue('Ферма Ак-Суу');
 
   // One tap from any screen: the farm bar lists the other farm with its blocks.
   await page.getByRole('button', { name: /Ферма: Ферма Ак-Суу/ }).click();
   const menu = page.getByRole('dialog', { name: 'Выбор фермы' });
-  await expect(menu).toContainText('Открыта сейчас');
-  await expect(menu.getByRole('button', { name: /Бройлерная ферма \(демо\).*5 бл\./ })).toBeVisible();
+  await expect(menu.getByRole('button', { name: /Ферма Ак-Суу.*Открыта ✓/ })).toBeDisabled();
+  await expect(menu.getByRole('button', { name: /Бройлерная ферма \(демо\).*5 бл\..*Открыть/ })).toBeVisible();
   await menu.getByRole('button', { name: /Бройлерная ферма \(демо\)/ }).click();
   await expect(page.getByText('Открыта ферма «Бройлерная ферма (демо)»')).toBeVisible();
   await expect(page.getByRole('article', { name: 'Блок B' })).toContainText('День 23');

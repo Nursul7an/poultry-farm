@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { TopBar } from '../ui/parts';
 import { useFarmMoney } from '../ui/money';
 import { fmtDayShort, fmtInt, fmtNum } from '../ui/format';
@@ -10,7 +10,8 @@ const avg = (xs: (number | null | undefined)[]) => { const v = xs.filter((x): x 
 /** «История партий»: every closed batch with its result and profit, newest first; filter by block. */
 export default function BatchHistory() {
   const m = useFarmMoney();
-  const [block, setBlock] = useState<string>('all');
+  const [params] = useSearchParams();
+  const [block, setBlock] = useState<string>(params.get('block') ?? 'all');
   const closed = (m.batches ?? []).filter((b) => b.status === 'closed').sort((a, b) => (b.closedAt ?? '').localeCompare(a.closedAt ?? ''));
   const blocks = [...new Map(closed.map((b) => [b.houseId, b.houseName])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
   const list = closed.filter((b) => block === 'all' || b.houseId === block);

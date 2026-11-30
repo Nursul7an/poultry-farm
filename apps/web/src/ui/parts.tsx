@@ -1,4 +1,5 @@
 import { NavAccount } from './account';
+import { FarmSwitch } from './farmBar';
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useApp, useOnline, useSyncStatus } from '../app';
@@ -98,11 +99,19 @@ export function Sheet({ title, children, onClose }: { title: string; children: R
 }
 
 export function TopBar({ title, sub, back, right }: { title: string; sub?: string; back?: string; right?: ReactNode }) {
+  const { session } = useApp();
+  const head = session?.role === 'head';
+  // The director sees the open farm in every header (tap to switch); the farm name is not repeated in `sub`.
+  const rest = head && sub && session ? sub.replace(session.farm.name, '').replace(/^\s*·\s*/, '').trim() : sub;
   return (
     <header className="topbar">
       {back && <NavLink to={back} aria-label="Назад" className="btn" style={{ width: 44, padding: 0, border: 0 }}><Icon name="back" /></NavLink>}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-        {sub && <span className="small muted">{sub}</span>}
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+        {head ? (
+          <span className="small muted" style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+            <FarmSwitch />{rest ? <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>· {rest}</span> : null}
+          </span>
+        ) : sub && <span className="small muted">{sub}</span>}
         <h1>{title}</h1>
       </div>
       {right ?? <SyncChip />}

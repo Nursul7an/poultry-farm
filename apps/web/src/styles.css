@@ -194,3 +194,11 @@ a.chip { text-decoration: none; color: inherit; }
 .farm-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
 .farm-card { background: var(--color-bg-surface); border: 1px solid var(--color-border); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
 .farm-card.current { border-color: var(--color-accent); box-shadow: 0 0 0 2px #A9CADA; }
+
+/* Farm switch in the header (director) */
+.farm-switch { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; max-width: 70vw; padding: 2px 8px 2px 2px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-bg-subtle); font: inherit; font-size: 13px; color: var(--color-text-primary); cursor: pointer; }
+.farm-switch-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.farm-pick { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border: 1px solid var(--color-border); border-radius: 14px; background: var(--color-bg-surface); font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.farm-pick.current { border-color: var(--color-accent); background: #E6F0F4; cursor: default; }
+.farm-pick:disabled { opacity: 1; color: var(--color-text-primary); }
+.switching { position: fixed; inset: 0; z-index: 50; background: rgba(238, 241, 243, .96); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 24px; }

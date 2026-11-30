@@ -49,6 +49,7 @@ export function BlockCards({ blocks, today, rows }: { blocks: BlockInfo[]; today
                   <span>Сохр.<br /><b>{r ? `${fmtNum((r.liveBirds / r.placed) * 100)}%` : '—'}</b></span>
                   <span>Журнал<br /><b className={r?.today ? 'ok-t' : 'warn-t'}>{r?.today ? fmtTime(r.today.loggedAt) : 'нет'}</b></span>
                 </div>
+                {head && b.last && <Link className="small" to={`/batches?block=${b.houseId}`}>Прошлые партии блока →</Link>}
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button type="button" className="btn" style={{ flex: 1 }} onClick={() => open(b.open!.houseBatchId)}>Открыть блок</button>
                   {head && <Link className="btn" to={`/batch/${b.open.batchId}/close`}>Закрыть партию</Link>}
@@ -57,6 +58,12 @@ export function BlockCards({ blocks, today, rows }: { blocks: BlockInfo[]; today
             ) : (
               <>
                 <span className="small muted">{b.last ? `Прошлая партия ${b.last.number}${b.last.closedAt ? ` закрыта ${fmtDayShort(b.last.closedAt.slice(0, 10))}` : ''}` : 'Партий ещё не было'}</span>
+                {b.last?.result && head && (
+                  <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }} className="small">
+                    <Link to={`/money/${b.last.batchId}`}>Итог {b.last.number} →</Link>
+                    <Link to={`/batches?block=${b.houseId}`}>Все партии блока</Link>
+                  </div>
+                )}
                 {b.last?.result && (
                   <div className="block-stats small muted" aria-label={`Итог ${b.last.number}`}>
                     <span>Сохр.<br /><b>{b.last.result.survivalPct != null ? `${fmtNum(b.last.result.survivalPct)}%` : '—'}</b></span>

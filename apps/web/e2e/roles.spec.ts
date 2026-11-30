@@ -138,6 +138,12 @@ test('«История партий»: closed batches with result and profit; fi
   await expect(page.getByRole('heading', { name: `Партия B-${prev}-07` })).toBeVisible();
   await expect(page.getByText('Итог выращивания')).toBeVisible();
   await expect(page.getByText(/долг/).first()).toBeVisible();
+
+  // From a block: its past batches.
+  await page.goto('/farm');
+  await page.getByRole('article', { name: 'Блок A' }).getByRole('link', { name: 'Прошлые партии блока →' }).click();
+  await expect(page.getByRole('link', { name: `Партия A-${prev}-07` })).toBeVisible();
+  await expect(page.getByRole('link', { name: `Партия B-${prev}-07` })).toHaveCount(0);
 });
 
 test('director closes a batch: result shown and kept on the card; the block is empty and the next number follows', async ({ page }) => {

@@ -43,56 +43,64 @@ export function useSwitchFarm() {
   };
 }
 
-export function FarmBar() {
+/**
+ * The open farm, inside every screen's header (director): badge + name + ▾. One tap opens a panel with all farms
+ * as large cards; choosing one shows «Открываю ферму …» until the whole app has switched.
+ */
+export function FarmSwitch() {
   const { session } = useSignedIn();
   const online = useOnline();
   const { farms } = useMyFarms();
   const switchFarm = useSwitchFarm();
   const [open, setOpen] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-  if (session.role !== 'head') return null;
-  const current = farms?.find((f) => f.isCurrent);
-  const others = (farms ?? []).filter((f) => !f.isCurrent);
+  const [busy, setBusy] = useState<FarmSummary | null>(null);
+  const many = (farms?.length ?? 0) > 1;
 
   async function pick(f: FarmSummary) {
-    setBusy(f.id); setErr(null);
-    try { await switchFarm(f); setOpen(false); } catch (e) { setErr(errText(e)); } finally { setBusy(null); }
+    setBusy(f); setErr(null);
+    try { await switchFarm(f); } catch (e) { setErr(errText(e)); setBusy(null); }
   }
 
   return (
-    <div className="farm-bar">
-      <button type="button" className="farm-bar-btn" aria-expanded={open} aria-label={`Ферма: ${session.farm.name}. Сменить ферму`} onClick={() => setOpen(!open)}>
-        <FarmBadge id={session.farm.id} name={session.farm.name} size={28} />
-        <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', textAlign: 'left' }}>
-          <span className="small muted">Ферма</span>
-          <b className="farm-bar-name">{session.farm.name}</b>
-        </span>
-        {current && <span className="small muted num" style={{ whiteSpace: 'nowrap' }}>{current.blocks} бл.</span>}
-        {(farms?.length ?? 0) > 1 && <span className="farm-bar-switch">Сменить ▾</span>}
+    <>
+      <button type="button" className="farm-switch" aria-haspopup="dialog" aria-label={`Ферма: ${session.farm.name}. Сменить ферму`} onClick={() => setOpen(true)}>
+        <FarmBadge id={session.farm.id} name={session.farm.name} size={20} />
+        <span className="farm-switch-name">{session.farm.name}</span>
+        <span aria-hidden="true">▾</span>
       </button>
-      {open && (
-        <div className="farm-menu" role="dialog" aria-label="Выбор фермы">
-          {err && <div className="err-text" role="alert">{err}</div>}
-          {!online && <div className="small warn-t">Нет сети — сменить ферму можно онлайн.</div>}
-          <div className="farm-menu-item current" aria-current="true">
-            <FarmBadge id={session.farm.id} name={session.farm.name} />
-            <span style={{ flex: 1, display: 'flex', flexDirection: 'column' }}><b>{session.farm.name}</b><span className="small muted">Открыта сейчас</span></span>
-            <span aria-hidden="true">✓</span>
+      {open && !busy && (
+        <div className="sheet-backdrop" onClick={() => setOpen(false)}>
+          <div className="sheet" role="dialog" aria-modal="true" aria-label="Выбор фермы" onClick={(e) => e.stopPropagation()}>
+            <h2>Фермы</h2>
+            <p className="small muted" style={{ margin: 0 }}>Приложение показывает одну ферму: её блоки, корм, работников и деньги.</p>
+            {err && <div className="err-text" role="alert">{err}</div>}
+            {!online && <div className="small warn-t">Нет сети — сменить ферму можно онлайн.</div>}
+            {[...(farms ?? [{ id: session.farm.id, name: session.farm.name, region: session.farm.region ?? null, address: session.farm.address ?? null, blocks: 0, areaM2: 0, birdsPerM2: 17, isCurrent: true }])]
+              .sort((a, b) => Number(b.isCurrent) - Number(a.isCurrent) || a.name.localeCompare(b.name)).map((f) => (
+              <button key={f.id} type="button" className={`farm-pick${f.isCurrent ? ' current' : ''}`} disabled={f.isCurrent || !online} onClick={() => void pick(f)} aria-current={f.isCurrent ? 'true' : undefined}>
+                <FarmBadge id={f.id} name={f.name} size={40} />
+                <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', textAlign: 'left' }}>
+                  <b style={{ fontSize: 17 }}>{f.name}</b>
+                  <span className="small muted">{[f.region, f.address].filter(Boolean).join(', ') || 'адрес не указан'}</span>
+                  <span className="small muted num">{f.blocks} бл. · ≈ {fmtInt(f.areaM2 * f.birdsPerM2)} гол</span>
+                </span>
+                <span className={f.isCurrent ? 'small ok-t' : 'btn primary'} style={f.isCurrent ? undefined : { minHeight: 40 }}>{f.isCurrent ? 'Открыта ✓' : 'Открыть'}</span>
+              </button>
+            ))}
+            {!many && <p className="small muted" style={{ margin: 0 }}>Другой фермы пока нет.</p>}
+            <Link className="btn block" to="/farms" onClick={() => setOpen(false)}>Управление фермами · + новая</Link>
+            <button type="button" className="btn block" onClick={() => setOpen(false)}>Закрыть</button>
           </div>
-          {others.map((f) => (
-            <button key={f.id} type="button" className="farm-menu-item" disabled={!online || !!busy} onClick={() => void pick(f)}>
-              <FarmBadge id={f.id} name={f.name} />
-              <span style={{ flex: 1, display: 'flex', flexDirection: 'column', textAlign: 'left' }}>
-                <b>{f.name}</b>
-                <span className="small muted">{[f.region, f.address].filter(Boolean).join(', ') || 'адрес не указан'} · {f.blocks} бл. · ≈ {fmtInt(f.areaM2 * f.birdsPerM2)} гол</span>
-              </span>
-              <span className="small">{busy === f.id ? 'Открываю…' : 'Открыть'}</span>
-            </button>
-          ))}
-          <Link className="farm-menu-all" to="/farms" onClick={() => setOpen(false)}>Все фермы · + новая ферма</Link>
         </div>
       )}
-    </div>
+      {busy && (
+        <div className="switching" role="status" aria-live="polite">
+          <FarmBadge id={busy.id} name={busy.name} size={56} />
+          <b style={{ fontSize: 20 }}>Открываю ферму «{busy.name}»…</b>
+          <span className="muted">Загружаю её блоки, корм и деньги</span>
+        </div>
+      )}
+    </>
   );
 }

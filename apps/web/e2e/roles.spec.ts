@@ -89,27 +89,55 @@ test('treatment blocks an early catch; override with a reason reaches the direct
   await expect(page.getByText(/Лечение: Амоксициллин 10%/)).toBeVisible();
 });
 
-test('director prices what workers recorded; the item leaves the list and the cost appears', async ({ page }) => {
+test('«Деньги»: price what is missing, a batch page with its share of shared costs, a cost for one batch, debts', async ({ page }) => {
   await signIn(page, /Директор/);
-  await page.getByRole('link', { name: 'Деньги' }).click();
   const year = new Date().getFullYear();
-  await page.getByRole('group', { name: 'Партия' }).getByRole('button', { name: `C-${year}-01 · Блок C` }).click();
+  await page.getByRole('link', { name: 'Деньги' }).click();
+  await page.getByRole('tab', { name: /Нужна цена/ }).click();
   const row = page.getByRole('textbox', { name: /Склад · Рост 48,0 т · Агрокорм ПК-6 Рост: цена за тонну/ });
-  await expect(row).toBeVisible();
   await row.fill('38000');
   await page.getByRole('button', { name: 'OK' }).click();
   await expect(page.getByText('Цена сохранена')).toBeVisible();
   await expect(page.getByText('Всё оценено ✔')).toBeVisible();
-  // Shared farm costs (demo: gas 620 000, wages 450 000, litter 180 000) are split by chicks placed between 4 batches.
+
+  // A batch page: its costs include its share of the farm's shared costs (split by chicks placed).
+  await page.getByRole('tab', { name: 'Партии' }).click();
+  await page.getByRole('link', { name: new RegExp(`C-${year}-01 · Блок C`) }).click();
+  await expect(page.getByRole('heading', { name: `Партия C-${year}-01` })).toBeVisible();
   await expect(page.getByText('в т.ч. доля общих затрат фермы (по посаженным головам)')).toBeVisible();
+
+  await page.goto('/money?tab=costs');
   const form = page.getByRole('form', { name: 'Добавить затрату' });
-  await form.getByRole('button', { name: 'Только C-' + year + '-01' }).click();
   await form.getByRole('button', { name: 'Подстилка' }).click();
-  await form.getByLabel('Сумма').fill('85000');
+  await form.getByLabel('Сумма, сом').fill('85000');
+  await form.getByLabel('На что').selectOption({ label: `Только C-${year}-01 · Блок C` });
   await form.getByRole('button', { name: 'Добавить', exact: true }).click();
   await expect(page.getByText(`Затрата добавлена в C-${year}-01`)).toBeVisible();
-  const s = await demo(page);
-  expect(s.costs.some((c: any) => c.amount === 85000 && c.category === 'litter' && c.batchId === 'batch-3')).toBe(true);
+  expect((await demo(page)).costs.some((c: any) => c.amount === 85000 && c.category === 'litter' && c.batchId === 'batch-3')).toBe(true);
+
+  // Debts: last year's buyer of Блок B paid 60 %; a payment reduces the debt.
+  await page.getByRole('tab', { name: 'Долги' }).click();
+  await expect(page.getByText(/ИП Асанов · B-\d{4}-07/)).toBeVisible();
+  await page.getByLabel('Оплата ИП Асанов').fill('100000');
+  await page.getByRole('button', { name: 'Оплата' }).click();
+  await expect(page.getByText('Оплата записана')).toBeVisible();
+});
+
+test('«История партий»: closed batches with result and profit; filter by block; opens the batch', async ({ page }) => {
+  await signIn(page, /Директор/);
+  const prev = new Date().getFullYear() - 1;
+  await page.getByRole('link', { name: 'История партий' }).first().click();
+  await expect(page.getByRole('heading', { name: 'История партий' })).toBeVisible();
+  const a = page.getByRole('link', { name: `Партия A-${prev}-07` });
+  await expect(a).toContainText('сохр. 97,2%');
+  await expect(a).toContainText('FCR 1,58');
+  await expect(page.getByRole('link', { name: `Партия B-${prev}-07` })).toBeVisible();
+  await page.getByRole('group', { name: 'Блок' }).getByRole('button', { name: 'Блок B' }).click();
+  await expect(page.getByRole('link', { name: `Партия A-${prev}-07` })).toHaveCount(0);
+  await page.getByRole('link', { name: `Партия B-${prev}-07` }).click();
+  await expect(page.getByRole('heading', { name: `Партия B-${prev}-07` })).toBeVisible();
+  await expect(page.getByText('Итог выращивания')).toBeVisible();
+  await expect(page.getByText(/долг/).first()).toBeVisible();
 });
 
 test('director closes a batch: result shown and kept on the card; the block is empty and the next number follows', async ({ page }) => {

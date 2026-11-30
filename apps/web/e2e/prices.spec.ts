@@ -25,8 +25,8 @@ test('director buys chicks with a price per chick: it is in «Деньги» at 
   await page.getByRole('button', { name: `Начать партию E-${year}-01` }).click();
   await expect(page.getByText(`Партия E-${year}-01 начата`)).toBeVisible();
   await expect.poll(async () => { const s = await demo(page); const b = s.batches.find((x: any) => x.name === `E-${year}-01`); return s.prices.find((p: any) => p.kind === 'chick' && p.refId === b?.id)?.unitPrice; }, { timeout: 15_000 }).toBe(72);
-  await page.getByRole('link', { name: 'Деньги' }).click();
-  await page.getByRole('group', { name: 'Партия' }).getByRole('button', { name: `E-${year}-01 · Блок E` }).click();
+  await page.goto('/money?tab=prices');
+  await expect(page.getByRole('tabpanel', { name: 'Нужна цена' })).toBeVisible();
   await expect(page.getByText(`Цыплята E-${year}-01`)).toHaveCount(0); // not in «Нужна цена»
 });
 

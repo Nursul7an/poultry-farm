@@ -107,12 +107,30 @@ function seed(now = new Date()): DemoState {
     const st = weighingStats(samples);
     weighings.push({ id: `w-${hb.id}-21`, houseBatchId: hb.id, weighedOn: addDays(placedOn, 21), method: 'individual', samplesG: samples, n: st.n, meanG: Math.round(st.mean), sdG: st.sd, cv: st.cv, createdAt: created, createdBy: by(i) });
   });
+  // History: last year's batches of Блок A and B, closed with their result; B's buyer still owes part of the money.
+  const prevYear = String(Number(year) - 1);
+  const oldPlaced = addDays(placedOn, -110), oldClosed = addDays(placedOn, -70);
+  const handovers: Handover[] = [];
+  const payments: Payment[] = [];
+  [{ h: houses[0]!, birds: 16520, kg: 40650, fcr: 1.58, pay: 1 }, { h: houses[1]!, birds: 16310, kg: 39350, fcr: 1.64, pay: 0.6 }].forEach((o, i) => {
+    const id = `batch-old-${i + 1}`, hbId = `hb-old-${i + 1}`, placed = 17000;
+    batches.push({ id, houseId: o.h.id, name: `${o.h.code}-${prevYear}-07`, seq: 7, status: 'closed', openedAt: new Date(Date.parse(oldPlaced + 'T03:00:00Z')).toISOString(), closedAt: new Date(Date.parse(oldClosed + 'T12:00:00Z')).toISOString(),
+      result: { placed, losses: placed - o.birds, handedBirds: o.birds, handedKg: o.kg, feedKg: Math.round(o.kg * o.fcr), days: 39, survivalPct: (o.birds / placed) * 100, avgWeightKg: o.kg / o.birds, fcr: o.fcr, epef: Math.round(((o.birds / placed) * 100 * (o.kg / o.birds)) / (39 * o.fcr) * 100), unaccounted: 0 } });
+    hbs.push({ id: hbId, houseId: o.h.id, placedOn: oldPlaced, placed, batchId: id, waybillCount: placed + 10, transportDead: 10, hatchery: 'Инкубаторий', parentAgeWeeks: 40, day0WeightG: 42, cropFill: {}, feedPhase: 'finisher', feedPhaseSince: addDays(oldPlaced, 25), catchAt: null, feedOffAt: null, catchOverrideReason: null, createdAt: created, createdBy: by(i) });
+    handovers.push({ id: `ho-old-${i + 1}`, houseBatchId: hbId, handedOn: addDays(oldPlaced, 39), buyer: i ? 'ИП Асанов' : 'Мясокомбинат «Ала-Тоо»', birds: o.birds, kg: o.kg, transportDead: 0, createdAt: created, createdBy: by(i) });
+    prices.push({ kind: 'chick', refId: id, unitPrice: 68 }, { kind: 'sale', refId: `ho-old-${i + 1}`, unitPrice: 160 });
+    feedIssues.push({ id: `iss-old-${i + 1}`, lotId: 'lot-old', houseId: o.h.id, houseBatchId: hbId, issuedOn: addDays(oldPlaced, 1), kg: Math.round(o.kg * o.fcr), note: null, createdAt: created, createdBy: by(i) });
+    payments.push({ id: `pay-old-${i + 1}`, handoverId: `ho-old-${i + 1}`, amount: Math.round(o.kg * 160 * o.pay), paidOn: addDays(oldPlaced, 45), comment: null });
+  });
+  feedLots.push({ id: 'lot-old', receivedOn: addDays(oldPlaced, -1), feedType: 'grower', product: 'Агрокорм ПК-6 Рост', kg: Math.round(40650 * 1.58) + Math.round(39350 * 1.64), bags: null, bagKg: null, producedOn: null, expiresOn: addDays(oldPlaced, 90), storage: 'Склад 1', note: 'партии прошлого года', createdAt: created, createdBy: 'u-head' });
+  prices.push({ kind: 'feed', refId: 'lot-old', unitPrice: 37000 });
   return {
-    v: 2, farm, houses, hbs, logs, feed, feedLots, feedIssues, health, weighings, prices, handovers: [], costs: [
+    v: 2, farm, houses, hbs, logs, feed, feedLots, feedIssues, health, weighings, prices, handovers, costs: [
+      { id: 'c0', batchId: null, category: 'energy', amount: 900000, spentOn: addDays(oldPlaced, 20), comment: 'газ, свет' },
       { id: 'c1', batchId: null, category: 'energy', amount: 620000, spentOn: addDays(placedOn, 10), comment: 'газ, уголь' },
       { id: 'c2', batchId: null, category: 'wages', amount: 450000, spentOn: addDays(placedOn, 15), comment: null },
       { id: 'c3', batchId: null, category: 'litter', amount: 180000, spentOn: addDays(placedOn, -2), comment: 'опилки' },
-    ], payments: [], overrides: [],
+    ], payments, overrides: [],
     batches,
     users: [
       { id: 'u-head', role: 'head', displayName: 'Директор', phone: '+996700000001', pin: '111111', houseIds: [], active: true },

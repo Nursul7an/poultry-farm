@@ -67,7 +67,7 @@ export default function Farm() {
         )}
         {!!blocks?.length && (
           <section aria-label="Блоки">
-            <h2 className="pad" style={{ margin: '0 0 8px', fontSize: 17 }}>Блоки</h2>
+            <div className="pad" style={{ display: 'flex', alignItems: 'baseline', paddingBottom: 8, paddingTop: 0 }}><h2 style={{ margin: 0, fontSize: 17, flex: 1 }}>Блоки</h2><Link to="/batches">История партий</Link></div>
             <BlockCards blocks={blocks} today={today()} rows={rows} />
           </section>
         )}

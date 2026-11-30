@@ -15,6 +15,8 @@ import Setup from './screens/Setup';
 import NewBatch from './screens/NewBatch';
 import CloseBatch from './screens/CloseBatch';
 import Farms from './screens/Farms';
+import BatchMoney from './screens/BatchMoney';
+import BatchHistory from './screens/BatchHistory';
 import { FarmBar } from './ui/farmBar';
 import FeedLotForm from './screens/FeedLotForm';
 import FeedIssueForm from './screens/FeedIssueForm';
@@ -76,6 +78,8 @@ function Shell() {
           {head && <Route path="/norms" element={<KeyNorms />} />}
           {head && <Route path="/events" element={<Events />} />}
           {head && <Route path="/money" element={<Money />} />}
+          {head && <Route path="/money/:batchId" element={<BatchMoney />} />}
+          {head && <Route path="/batches" element={<BatchHistory />} />}
           {head && <Route path="/batch/:batchId/close" element={<CloseBatch />} />}
           {head && <Route path="/farm" element={<Farm />} />}
           {head && <Route path="/people" element={<People />} />}

@@ -147,7 +147,7 @@ export interface Worker { id: string; displayName: string; phone: string; houseI
 
 /** Error codes the server can return (see supabase/migrations). */
 export type ApiErrorCode =
-  | 'NETWORK' | 'AUTH' | 'FORBIDDEN' | 'EDIT_WINDOW' | 'REASON_REQUIRED' | 'BATCH_CLOSED' | 'BLOCK_BUSY' | 'BATCH_NUMBER_TAKEN' | 'LOT_EMPTY' | 'LOT_BELOW_ISSUED'
+  | 'NETWORK' | 'AUTH' | 'FORBIDDEN' | 'EDIT_WINDOW' | 'REASON_REQUIRED' | 'BATCH_CLOSED' | 'BLOCK_BUSY' | 'BATCH_NUMBER_TAKEN' | 'LOT_EMPTY' | 'LOT_BELOW_ISSUED' | 'HEAD_ONLY'
   | 'DAY_IN_FUTURE' | 'DAY_TOO_OLD' | 'METER_BACKWARDS' | 'WITHDRAWAL' | 'VALIDATION' | 'UNKNOWN';
 
 export const ERROR_TEXT: Record<ApiErrorCode, string> = {
@@ -159,6 +159,7 @@ export const ERROR_TEXT: Record<ApiErrorCode, string> = {
   BATCH_CLOSED: 'Партия закрыта — сообщите директору',
   BLOCK_BUSY: 'В этом блоке уже идёт партия — сначала директор закрывает её',
   BATCH_NUMBER_TAKEN: 'Такой номер партии уже есть',
+  HEAD_ONLY: 'Это делает только директор',
   LOT_EMPTY: 'На складе в этой поставке столько не осталось',
   LOT_BELOW_ISSUED: 'Из этой поставки уже выдано больше — исправьте количество',
   DAY_IN_FUTURE: 'Дата ещё не наступила',
@@ -245,7 +246,7 @@ export interface AskAnswer { answer: string; sources: { id: string; title: strin
 /** Map a raw server error message to a code. */
 export function errorCodeFrom(message: string | undefined): ApiErrorCode {
   const m = message ?? '';
-  for (const c of ['EDIT_WINDOW', 'REASON_REQUIRED', 'BATCH_CLOSED', 'BLOCK_BUSY', 'BATCH_NUMBER_TAKEN', 'LOT_EMPTY', 'LOT_BELOW_ISSUED', 'DAY_IN_FUTURE', 'DAY_TOO_OLD', 'METER_BACKWARDS', 'WITHDRAWAL', 'FORBIDDEN'] as const) {
+  for (const c of ['EDIT_WINDOW', 'REASON_REQUIRED', 'BATCH_CLOSED', 'BLOCK_BUSY', 'BATCH_NUMBER_TAKEN', 'LOT_EMPTY', 'LOT_BELOW_ISSUED', 'HEAD_ONLY', 'DAY_IN_FUTURE', 'DAY_TOO_OLD', 'METER_BACKWARDS', 'WITHDRAWAL', 'FORBIDDEN'] as const) {
     if (m.includes(c)) return c;
   }
   if (/row-level security|permission denied/i.test(m)) return 'FORBIDDEN';

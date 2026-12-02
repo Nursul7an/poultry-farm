@@ -506,8 +506,12 @@ export class DemoApi implements Api {
           const fields = { placedOn: p.placedOn, hatchery: p.hatchery, waybillCount: p.waybillCount, transportDead: p.transportDead ?? 0, placed: p.placed,
             parentAgeWeeks: p.parentAgeWeeks, day0WeightG: p.day0WeightG, cloacalT: p.cloacalT, cropFill: p.cropFill ?? {} };
           let hb: DemoHB;
-          if (ex) { Object.assign(ex, fields); hb = ex; }
+          if (ex && u.role !== 'head') {
+            // A worker completes the placement checks; counts and date stay as the director entered them.
+            Object.assign(ex, { cropFill: p.cropFill ?? ex.cropFill, cloacalT: p.cloacalT, day0WeightG: p.day0WeightG, parentAgeWeeks: p.parentAgeWeeks ?? ex.parentAgeWeeks, hatchery: p.hatchery ?? ex.hatchery }); hb = ex;
+          } else if (ex) { Object.assign(ex, fields); hb = ex; }
           else {
+            if (u.role !== 'head') throw new ApiError('HEAD_ONLY');
             // A new batch: only in an empty block, numbered <code>-<year>-<seq> unless the director typed a number.
             if (this.s.batches.some((b) => b.houseId === p.houseId && b.status !== 'closed')) throw new ApiError('BLOCK_BUSY');
             const house = this.s.houses.find((h) => h.id === p.houseId)!;

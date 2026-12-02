@@ -72,7 +72,7 @@ test('treatment blocks an early catch; override with a reason reaches the direct
   await expect(page.getByText(/Лечение: Амоксициллин 10%, день 1 из 5/)).toBeVisible();
 
   await page.goto('/catch');
-  await page.getByLabel('Дата').fill(await page.evaluate(() => { const d = new Date(Date.now() + 3 * 86_400_000); return d.toISOString().slice(0, 10); }));
+  await page.getByLabel('Дата отлова').fill(await page.evaluate(() => { const d = new Date(Date.now() + 3 * 86_400_000); return d.toISOString().slice(0, 10); }));
   await expect(page.getByText('■ Отлов раньше конца срока ожидания')).toBeVisible();
   await page.getByRole('button', { name: 'Сохранить план' }).click();
   await expect(page.getByText(/перенесите дату или укажите причину/)).toBeVisible();
@@ -190,33 +190,37 @@ test('closing a batch = selling it: sale with price per kg, production and finan
   await page.goto('/batches');
   await expect(page.getByRole('link', { name: `Партия D-${year}-01` })).toContainText('выручка 3 960 000');
 
-  // The worker of Блок D no longer has it among running blocks; it is offered for a new batch.
+  // The worker of Блок D no longer has it among running blocks; a new batch there is the director's to start.
   await page.goto('/queue');
   await page.getByRole('button', { name: /Выйти/ }).click();
   await signIn(page, /Нурлан/);
-  await expect(page.getByRole('article', { name: 'Блок D' }).getByRole('link', { name: `+ Новая партия D-${year}-02` })).toBeVisible();
+  const wd = page.getByRole('article', { name: 'Блок D' });
+  await expect(wd).toContainText('Новую партию начинает директор');
+  await expect(wd.getByRole('link', { name: /Новая партия/ })).toHaveCount(0);
   await expect(page.getByRole('group', { name: 'Мои блоки' })).toHaveCount(0); // only Блок C is running now
 });
 
-test('worker records weighing (director sees it); an old placement edit is refused after 48 h', async ({ page }) => {
+test('worker records weighing, several weights at once (director sees it); an old placement is read-only after 48 h', async ({ page }) => {
   await signIn(page, /Нурлан/);
   await page.goto('/weighing');
-  for (const g of ['980', '1020', '1000', '1100', '900']) { await page.getByLabel('Вес, г').fill(g); await page.getByRole('button', { name: 'Добавить' }).click(); }
+  await page.getByLabel('Вес, г').fill('9000');
+  await page.getByRole('button', { name: 'Добавить' }).click();
+  await expect(page.getByText('Проверьте вес: 9000 г (от 20 до 6000)')).toBeVisible();
+  await page.getByLabel('Вес, г').fill('980 1020 1000');
+  await page.getByRole('button', { name: 'Добавить' }).click();
+  for (const g of ['1100', '900']) { await page.getByLabel('Вес, г').fill(g); await page.getByRole('button', { name: 'Добавить' }).click(); }
   await expect(page.locator('.tile').filter({ hasText: 'CV%' })).toContainText('7,2');
   await page.getByRole('button', { name: 'Сохранить взвешивание' }).click();
   await expect(page.getByText('Сохранено', { exact: true })).toBeVisible();
+  // The placement was recorded 23 days ago: past the 48 h window, so the worker's checks are read-only now.
   await page.goto('/placement');
-  await page.getByLabel('24 ч · норма ≥ 95').fill('97');
-  await page.getByRole('button', { name: 'Сохранить посадку' }).click();
-  await expect(page.getByText(/Сохранено: посажено/)).toBeVisible();
-  // The placement was recorded 23 days ago: past the 48 h window, so the server refuses the worker's edit
-  // and the record waits in «Отправка» as «не принято» (the director can correct it).
-  await expect(page.getByRole('link', { name: /Не принято: 1/ })).toBeVisible({ timeout: 10_000 });
-  expect((await demo(page)).hbs.find((h: any) => h.id === 'hb-3').cropFill['24']).toBe(95);
+  await expect(page.getByText(/Прошло больше 48 часов после посадки/)).toBeVisible();
+  await expect(page.getByLabel('24 ч · норма ≥ 95')).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Сохранить посадку' })).toHaveCount(0);
 
+  await expect(page.getByRole('link', { name: 'Отправлено' })).toBeVisible();
   await page.goto('/queue');
   await page.getByRole('button', { name: /Выйти/ }).click();
-  await page.getByRole('button', { name: 'Всё равно выйти' }).click(); // the refused record stays on the phone
   await signIn(page, /Директор/);
   await page.goto('/events');
   await expect(page.getByText(/Взвешивание: 1\s000 г, 5 гол\., CV 7,2%/)).toBeVisible();
@@ -233,4 +237,10 @@ test('a batch closed without a sale can be returned to work to record the sale',
   await page.getByRole('button', { name: 'Вернуть в работу и записать продажу' }).click();
   await expect(page.getByRole('heading', { name: `Продажа и закрытие C-${year}-01` })).toBeVisible();
   expect((await demo(page)).batches.find((b: any) => b.id === 'batch-3').status).toBe('open');
+});
+
+test('a worker cannot open the new-batch screen', async ({ page }) => {
+  await signIn(page, /Нурлан/);
+  await page.goto('/batch/new/house-4');
+  await expect(page).toHaveURL(/\/today$/);
 });

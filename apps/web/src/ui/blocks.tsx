@@ -71,7 +71,9 @@ export function BlockCards({ blocks, today, rows }: { blocks: BlockInfo[]; today
                     <span>FCR<br /><b>{b.last.result.fcr != null ? fmtNum(b.last.result.fcr, 2) : '—'}</b></span>
                   </div>
                 )}
-                <Link className="btn primary block" to={`/batch/new/${b.houseId}`}>+ Новая партия {b.nextNumber}</Link>
+                {head
+                  ? <Link className="btn primary block" to={`/batch/new/${b.houseId}`}>+ Новая партия {b.nextNumber}</Link>
+                  : <span className="small muted">Новую партию начинает директор, когда привезут цыплят.</span>}
               </>
             )}
           </article>

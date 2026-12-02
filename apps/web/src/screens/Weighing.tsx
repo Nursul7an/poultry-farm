@@ -23,7 +23,15 @@ export default function Weighing() {
   const age = dayOfAge(current.placedOn, day);
   const target = sampleTarget(liveBirds(current.placed, logs));
   const st = weighingStats(samples);
-  const add = () => { const g = parseNum(entry); if (g && g > 20 && g < 6000) { setSamples([...samples, g]); setEntry(''); } };
+  // Several weights at once: «980 1020 1000». A weight outside 20–6000 g is a typo: say so instead of dropping it silently.
+  const add = () => {
+    const parts = entry.trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return;
+    const gs = parts.map((x) => parseNum(x));
+    const bad = parts.filter((_, i) => !(gs[i] && gs[i]! > 20 && gs[i]! < 6000));
+    if (bad.length) { setMsg(`Проверьте вес: ${bad.join(', ')} г (от 20 до 6000)`); return; }
+    setMsg(null); setSamples([...samples, ...(gs as number[])]); setEntry('');
+  };
   const history = [...weighings].sort((a, b) => b.weighedOn.localeCompare(a.weighedOn));
 
   async function save() {
@@ -56,9 +64,10 @@ export default function Weighing() {
               <div className="tile"><div className="l">CV%</div><div className={`v ${st.cv != null && st.cv > 10 ? 'bad-t' : ''}`}>{fmtNum(st.cv)}</div></div>
             </div>
             <form onSubmit={(e) => { e.preventDefault(); add(); }} style={{ display: 'flex', gap: 8 }}>
-              <input className="input" aria-label="Вес, г" inputMode="numeric" placeholder="г" value={entry} onChange={(e) => setEntry(e.target.value.replace(/\D/g, ''))} />
+              <input className="input" aria-label="Вес, г" inputMode="numeric" placeholder="г" value={entry} onChange={(e) => setEntry(e.target.value.replace(/[^\d\s]/g, ''))} />
               <button className="btn primary">Добавить</button>
             </form>
+            <span className="small muted">Вес каждой птицы — «Добавить» или Enter. Можно сразу несколько через пробел.</span>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {samples.slice().reverse().slice(0, 40).map((g, i) => <span key={i} className="num small" style={{ padding: '4px 8px', border: '1px solid var(--color-border)', borderRadius: 6, color: st.n > 2 && Math.abs(g - st.mean) > st.mean * 0.15 ? 'var(--color-status-critical)' : undefined }}>{g}</span>)}
             </div>

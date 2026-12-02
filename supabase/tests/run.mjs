@@ -260,18 +260,21 @@ await test('director prices a delivery and adds costs and payments; worker sees 
   eq((await as(H2, () => db.query(`select count(*)::int c from public.price`))).rows[0].c, 0, 'other farm');
 });
 
-console.log('Placement by workers');
-await test('placement starts a new numbered batch only in an empty block; worker only in own blocks', async () => {
+console.log('Placement: the director starts a batch, workers complete the checks');
+await test('only the director starts a new numbered batch, only in an empty block; a worker completes crop fill but not counts', async () => {
   const y = today.slice(0, 4);
-  await expectError('BLOCK_BUSY', () => as(A, () => db.query('select * from public.record_placement($1)', [JSON.stringify({ id: uuid(), house_id: houses.p1, placed_on: today, placed: 100 })])));
+  await expectError('BLOCK_BUSY', () => as(H, () => db.query('select * from public.record_placement($1)', [JSON.stringify({ id: uuid(), house_id: houses.p1, placed_on: today, placed: 100 })])));
   await as(H, () => db.query('select public.close_batch($1)', [Bp.p1]));
   await expectError('FORBIDDEN', () => as(A, () => db.query('select * from public.record_placement($1)', [JSON.stringify({ house_id: houses.p3, placed_on: today, placed: 100 })])));
+  await expectError('HEAD_ONLY', () => as(A, () => db.query('select * from public.record_placement($1)', [JSON.stringify({ id: uuid(), house_id: houses.p1, placed_on: today, placed: 100 })])));
   const id = uuid();
-  const r = (await as(A, () => db.query('select * from public.record_placement($1)', [JSON.stringify({ id, house_id: houses.p1, placed_on: today, waybill_count: 17060, transport_dead: 10, placed: 17050 })]))).rows[0];
+  const r = (await as(H, () => db.query('select * from public.record_placement($1)', [JSON.stringify({ id, house_id: houses.p1, placed_on: today, waybill_count: 17060, transport_dead: 10, placed: 17050 })]))).rows[0];
   const nb = (await db.query('select name, status, house_id from public.batch where id = $1', [r.batch_id])).rows[0];
   eq([nb.name, nb.status, nb.house_id], [`П1-${y}-02`, 'open', houses.p1]);
-  const again = (await as(A, () => db.query('select * from public.record_placement($1)', [JSON.stringify({ id, house_id: houses.p1, placed_on: today, placed: 17040 })]))).rows[0];
-  eq([again.id, again.placed, again.batch_id], [r.id, 17040, r.batch_id]);
+  const again = (await as(A, () => db.query('select * from public.record_placement($1)', [JSON.stringify({ id, house_id: houses.p1, placed_on: today, placed: 1, waybill_count: 1, crop_fill: { 2: 78, 24: 96 }, cloacal_t: 40.1 })]))).rows[0];
+  eq([again.id, again.placed, again.waybill_count, again.batch_id, again.crop_fill['24'], Number(again.cloacal_t)], [r.id, 17050, 17060, r.batch_id, 96, 40.1]);
+  const fixed = (await as(H, () => db.query('select * from public.record_placement($1)', [JSON.stringify({ id, house_id: houses.p1, placed_on: today, placed: 17040, waybill_count: 17050 })]))).rows[0];
+  eq(fixed.placed, 17040);
   // The director may set his own number; a taken number is refused.
   await as(H, () => db.query('select public.close_batch($1)', [r.batch_id]));
   await expectError('BATCH_NUMBER_TAKEN', () => as(H, () => db.query('select * from public.record_placement($1)', [JSON.stringify({ id: uuid(), house_id: houses.p1, placed_on: today, placed: 1, batch_number: `П2-${y}-01` })])));
@@ -414,7 +417,7 @@ await test('feed issued to an empty block waits there and joins the batch starte
   await as(A, () => ins('feed_lot', { id: lot, received_on: today, feed_type: 'starter', kg: 5000 }));
   await as(A, () => ins('feed_issue', { id: iss, lot_id: lot, house_id: e, issued_on: today, kg: 2000 }));
   eq(Number((await as(A, () => db.query(`select left_kg from public.feed_lot_stock where id = $1`, [lot]))).rows[0].left_kg), 3000);
-  const r = (await as(A, () => db.query('select * from public.record_placement($1)', [JSON.stringify({ id: uuid(), house_id: e, placed_on: today, placed: 15000 })]))).rows[0];
+  const r = (await as(H, () => db.query('select * from public.record_placement($1)', [JSON.stringify({ id: uuid(), house_id: e, placed_on: today, placed: 15000 })]))).rows[0];
   eq((await db.query(`select house_batch_id from public.feed_issue where id = $1`, [iss])).rows[0].house_batch_id, r.id);
   await db.query(`delete from public.feed_issue where id = $1`, [iss]);
   await db.query(`delete from public.batch where id = $1`, [r.batch_id]);
@@ -428,7 +431,7 @@ await test('director returns a closed batch to work (to record its sale); not wh
   eq([r.status, r.closed_at, r.result], ['open', null, null]);
   await as(A, () => ins('handover', { id: uuid(), house_batch_id: hb.p2, handed_on: today, buyer: 'Мясокомбинат', birds: 10, kg: 25 }));
   await as(H, () => db.query('select public.close_batch($1)', [Bp.p2]));
-  const other = (await as(A, () => db.query('select * from public.record_placement($1)', [JSON.stringify({ id: uuid(), house_id: houses.p2, placed_on: today, placed: 100 })]))).rows[0];
+  const other = (await as(H, () => db.query('select * from public.record_placement($1)', [JSON.stringify({ id: uuid(), house_id: houses.p2, placed_on: today, placed: 100 })]))).rows[0];
   await expectError('BLOCK_BUSY', () => as(H, () => db.query('select public.reopen_batch($1)', [Bp.p2])));
   await db.query('delete from public.batch where id = $1', [other.batch_id]);
   await db.query(`update public.batch set status = 'open', closed_at = null where id = $1`, [Bp.p2]);

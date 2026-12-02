@@ -60,8 +60,8 @@ export default function Catch() {
         <section className="formrow" style={{ borderBottom: '1px solid var(--color-border)' }}>
           <span className="lbl">План отлова</span>
           {until && <span className={`small ${blocked ? 'bad-t' : 'muted'}`}>Срок ожидания после лечения: убой не ранее {fmtDayShort(until)}</span>}
-          <div className="grid3">
-            <label className="field"><span>Дата</span><input className="input text" type="date" value={plan.date} onChange={(e) => setPlan({ ...plan, date: e.target.value })} /></label>
+          <label className="field"><span>Дата отлова</span><input className="input text" type="date" value={plan.date} onChange={(e) => setPlan({ ...plan, date: e.target.value })} /></label>
+          <div className="grid2">
             <label className="field"><span>Отлов</span><input className="input text" type="time" value={plan.time} onChange={(e) => setPlan({ ...plan, time: e.target.value })} /></label>
             <label className="field"><span>Снять корм</span><input className="input text" type="time" value={plan.feedOff} onChange={(e) => setPlan({ ...plan, feedOff: e.target.value })} /></label>
           </div>

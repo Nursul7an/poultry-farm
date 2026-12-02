@@ -67,7 +67,7 @@ function Shell() {
           <Route path="/health" element={<Health />} />
           <Route path="/more" element={<More />} />
           <Route path="/placement" element={<Placement />} />
-          <Route path="/batch/new/:houseId" element={<NewBatch />} />
+          {head && <Route path="/batch/new/:houseId" element={<NewBatch />} />}
           <Route path="/weighing" element={<Weighing />} />
           <Route path="/catch" element={<Catch />} />
           <Route path="/handbook" element={<Handbook />} />

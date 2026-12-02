@@ -23,11 +23,11 @@ export default function NewBatch() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  if (!blocks) return <><TopBar title="Новая партия" back="/today" /><main className="content"><p className="pad muted">Загрузка…</p></main></>;
-  if (!block) return <><TopBar title="Новая партия" back="/today" /><main className="content"><p className="pad muted">Блок не найден</p></main></>;
+  if (!blocks) return <><TopBar title="Новая партия" back="/farm" /><main className="content"><p className="pad muted">Загрузка…</p></main></>;
+  if (!block) return <><TopBar title="Новая партия" back="/farm" /><main className="content"><p className="pad muted">Блок не найден</p></main></>;
   if (block.open) {
     return (
-      <><TopBar title={`Новая партия · ${block.name}`} back="/today" />
+      <><TopBar title={`Новая партия · ${block.name}`} back="/farm" />
         <main className="content"><div className="banner warn">В {block.name} уже идёт партия {block.open.number}. Новую можно начать после того, как директор закроет текущую.</div></main></>
     );
   }
@@ -52,7 +52,7 @@ export default function NewBatch() {
     try {
       await sync.saveOp('placement', p);
       try { localStorage.setItem(SELECTED_HOUSE_KEY, p.id); } catch { /* */ }
-      nav('/today', { replace: true, state: { started: shownNo } });
+      nav('/farm', { replace: true, state: { started: shownNo } });
     } catch (e) { setErr(errText(e)); setBusy(false); }
   }
 
@@ -62,7 +62,7 @@ export default function NewBatch() {
 
   return (
     <>
-      <TopBar title={`Новая партия · ${block.name}`} sub={block.last ? `Прошлая ${block.last.number}${block.last.closedAt ? ` · закрыта ${fmtDayShort(block.last.closedAt.slice(0, 10))}` : ''}` : 'Первая партия в этом блоке'} back="/today" />
+      <TopBar title={`Новая партия · ${block.name}`} sub={block.last ? `Прошлая ${block.last.number}${block.last.closedAt ? ` · закрыта ${fmtDayShort(block.last.closedAt.slice(0, 10))}` : ''}` : 'Первая партия в этом блоке'} back="/farm" />
       <main className="content" style={{ paddingBottom: 120 }}>
         <div className="batch-number">
           <span style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>

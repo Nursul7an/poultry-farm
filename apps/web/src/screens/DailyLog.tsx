@@ -170,7 +170,7 @@ export default function DailyLog() {
           </div>
           <div className="formrow">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span className="lbl">Корм выдан</span>
+              <span className="lbl">Скормлено за сутки</span>
               <div className="seg" style={{ width: 160 }}>
                 <button type="button" className={form.feedMode === 'kg' ? 'on' : ''} onClick={() => set({ feedMode: 'kg' })}>кг</button>
                 <button type="button" className={form.feedMode === 'bags' ? 'on' : ''} onClick={() => set({ feedMode: 'bags' })}>мешки</button>

@@ -144,19 +144,20 @@ test('empty farm: first sign-in opens the 3-step setup; the new worker can sign 
   const year = new Date().getFullYear();
   await expect(page.getByRole('article', { name: 'Блок D' }).getByRole('link', { name: `+ Новая партия D-${year}-01` })).toBeVisible();
 
-  // The worker starts the first batch in his block; the number is given automatically.
-  await signOut(page);
-  await signInWith(page, '700111222', pin);
-  await expect(page.getByRole('navigation', { name: 'Основное меню' })).toBeVisible();
+  // The director starts the first batch when the chicks arrive; the number is given automatically.
   await page.getByRole('article', { name: 'Блок A' }).getByRole('link', { name: `+ Новая партия A-${year}-01` }).click();
   await page.getByLabel('Цыплят по накладной').fill('17060');
   await page.getByLabel('Пали в дороге').fill('10');
   await expect(page.getByText(/Посажено: 17\s050/)).toBeVisible();
   await page.getByRole('button', { name: `Начать партию A-${year}-01` }).click();
   await expect(page.getByText(`Партия A-${year}-01 начата`)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Отправлено' })).toBeVisible();
+
+  // The worker sees the running block and logs the day; his empty Блок B waits for the director.
+  await signOut(page);
+  await signInWith(page, '700111222', pin);
   await expect(page.getByRole('link', { name: /Записать день · Блок A/ })).toBeVisible();
-  // Блок B is still empty and offered below.
-  await expect(page.getByRole('article', { name: 'Блок B' })).toBeVisible();
+  await expect(page.getByRole('article', { name: 'Блок B' })).toContainText('Новую партию начинает директор');
 });
 
 test('director starts a batch in an empty block; it shows as running with its number', async ({ page }) => {

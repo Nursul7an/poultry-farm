@@ -80,3 +80,47 @@ export function BlockCards({ blocks, today, rows }: { blocks: BlockInfo[]; today
     </div>
   );
 }
+
+/** Growing stages (Ross feed program): where each running block is now. */
+export const STAGES = [
+  { key: 'start', name: 'Старт', days: '0–10 дн', from: 0, note: 'стартовый корм, тепло, проверка зоба' },
+  { key: 'grow', name: 'Рост', days: '11–24 дн', from: 11, note: 'ростовой корм, взвешивания' },
+  { key: 'finish', name: 'Финиш', days: '25–34 дн', from: 25, note: 'финишный корм, план отлова' },
+  { key: 'ready', name: 'К продаже', days: '35+ дн', from: 35, note: 'отлов и продажа' },
+] as const;
+export function stageOf(day: number) { return [...STAGES].reverse().find((s) => day >= s.from)!; }
+
+/** The director's blocks grouped by stage: running blocks by age, then the empty ones. */
+export function BlockStages({ blocks, today, rows }: { blocks: BlockInfo[]; today: string; rows?: HouseToday[] | null }) {
+  const shown = blocks.filter((b) => b.active || b.open);
+  const running = shown.filter((b) => b.open).sort((a, b) => a.open!.placedOn.localeCompare(b.open!.placedOn));
+  const empty = shown.filter((b) => !b.open);
+  const live = (b: BlockInfo) => rows?.find((x) => x.houseBatchId === b.open!.houseBatchId)?.liveBirds ?? b.open!.placed;
+  return (
+    <>
+      <div className="stage-strip pad" role="list" aria-label="Стадии выращивания">
+        {STAGES.map((st) => {
+          const n = running.filter((b) => stageOf(dayOfAge(b.open!.placedOn, today)).key === st.key).length;
+          return <span key={st.key} role="listitem" className={`stage-pill${n ? ' on' : ''}`}><b>{st.name}</b><span className="small">{st.days} · {n}</span></span>;
+        })}
+        <span role="listitem" className={`stage-pill${empty.length ? ' on' : ''}`}><b>Пустые</b><span className="small">{empty.length}</span></span>
+      </div>
+      {[...STAGES].reverse().map((st) => {
+        const list = running.filter((b) => stageOf(dayOfAge(b.open!.placedOn, today)).key === st.key);
+        if (!list.length) return null;
+        return (
+          <section key={st.key} aria-label={`Стадия: ${st.name}`}>
+            <h3 className="stage-head pad"><span>{st.name} <span className="muted small">· {st.days}</span></span><span className="small muted">{list.length} бл. · {fmtInt(list.reduce((a, b) => a + live(b), 0))} гол · {st.note}</span></h3>
+            <BlockCards blocks={list} today={today} rows={rows} />
+          </section>
+        );
+      })}
+      {!!empty.length && (
+        <section aria-label="Пустые блоки">
+          <h3 className="stage-head pad"><span>Пустые</span><span className="small muted">{empty.length} бл. · можно сажать новую партию</span></h3>
+          <BlockCards blocks={empty} today={today} rows={rows} />
+        </section>
+      )}
+    </>
+  );
+}

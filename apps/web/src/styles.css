@@ -212,3 +212,11 @@ a.chip { text-decoration: none; color: inherit; }
 .pnl-share { width: 40px; text-align: right; }
 .pnl-sep { padding: 8px 14px 2px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--color-text-secondary); border-top: 1px solid var(--color-border); }
 .pnl-total { display: flex; gap: 12px; padding: 12px 14px; border-top: 2px solid var(--color-text-primary); font-size: 18px; font-weight: 700; }
+
+/* Growing stages on «Ферма» */
+.stage-strip { display: flex; gap: 6px; overflow-x: auto; padding-top: 0; padding-bottom: 8px; }
+.stage-pill { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--color-border); background: var(--color-bg-surface); color: var(--color-text-secondary); min-width: 72px; }
+.stage-pill.on { border-color: var(--color-accent); color: var(--color-text-primary); }
+.stage-pill.on b { color: var(--color-accent); }
+.stage-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; margin: 8px 0 0; font-size: 16px; padding-bottom: 0; }
+.fin-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }

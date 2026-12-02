@@ -101,7 +101,13 @@ test('«Финансы»: price what is missing, a batch page with its share of 
   await expect(page.getByText('Всё оценено ✔')).toBeVisible();
 
   // A batch page: its costs include its share of the farm's shared costs (split by chicks placed).
-  await page.getByRole('tab', { name: 'Партии' }).click();
+  // Running and sold batches are separate: sold ones with revenue and profit, running ones with money put in.
+  await page.getByRole('tab', { name: /^Проданы/ }).click();
+  const sold = page.getByRole('tabpanel', { name: 'Проданные партии' });
+  await expect(sold.getByText('Выручка', { exact: true })).toBeVisible();
+  await expect(sold.getByRole('link', { name: new RegExp(`C-${year}-01`) })).toHaveCount(0);
+  await page.getByRole('tab', { name: /^Идут/ }).click();
+  await expect(page.getByRole('tabpanel', { name: 'Идущие партии' })).toContainText('Итого вложено');
   await page.getByRole('link', { name: new RegExp(`C-${year}-01 · Блок C`) }).click();
   await expect(page.getByRole('heading', { name: `Партия C-${year}-01` })).toBeVisible();
   await expect(page.getByText('Доля общих затрат фермы', { exact: false }).first()).toBeVisible();
@@ -116,7 +122,7 @@ test('«Финансы»: price what is missing, a batch page with its share of 
   expect((await demo(page)).costs.some((c: any) => c.amount === 85000 && c.category === 'litter' && c.batchId === 'batch-3')).toBe(true);
 
   // Debts: last year's buyer of Блок B paid 60 %; a payment reduces the debt.
-  await page.getByRole('tab', { name: 'Долги' }).click();
+  await page.getByRole('tab', { name: /^Долги/ }).click();
   await expect(page.getByText(/ИП Асанов · B-\d{4}-07/)).toBeVisible();
   await page.getByLabel('Оплата ИП Асанов').fill('100000');
   await page.getByRole('button', { name: 'Оплата' }).click();
@@ -177,6 +183,7 @@ test('closing a batch = selling it: sale with price per kg, production and finan
   expect([stored.status, stored.result.finance.revenue, stored.result.handedBirds]).toEqual(['closed', 3960000, 16000]);
 
   await page.goto('/farm');
+  await expect(page.getByRole('region', { name: 'Пустые блоки' }).getByRole('article', { name: 'Блок D' })).toBeVisible();
   const d = page.getByRole('article', { name: 'Блок D' });
   await expect(d).toContainText(`Прошлая партия D-${year}-01`);
   await expect(d.getByRole('link', { name: `+ Новая партия D-${year}-02` })).toBeVisible();

@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { dayOfAge } from '@farm/core';
+import { stageOf } from '../ui/blocks';
 import { Link, useSearchParams } from 'react-router-dom';
 import { COST_RU, FEED_TYPE_RU, type CostCategory } from '@farm/core';
 import { useOnline, useSignedIn } from '../app';
@@ -10,7 +12,7 @@ import { FEED_KIND_RU, useWarehouse } from '../ui/feedStock';
 import { fmtDayShort, fmtInt, fmtNum, parseNum } from '../ui/format';
 
 const CATS: CostCategory[] = ['energy', 'wages', 'litter', 'vet', 'transport', 'other'];
-const TABS = [['batches', 'Партии'], ['prices', 'Нужна цена'], ['costs', 'Затраты'], ['debts', 'Долги']] as const;
+const TABS = [['active', 'Идут'], ['sold', 'Проданы'], ['prices', 'Нужна цена'], ['costs', 'Затраты'], ['debts', 'Долги']] as const;
 type Tab = (typeof TABS)[number][0];
 const signed = (v: number) => `${v < 0 ? '−' : ''}${fmtInt(Math.abs(v))}`;
 
@@ -19,7 +21,8 @@ export default function Money() {
   const { api, today } = useSignedIn();
   const online = useOnline();
   const [params, setParams] = useSearchParams();
-  const tab = (params.get('tab') as Tab) ?? 'batches';
+  const raw = params.get('tab');
+  const tab = (raw === 'batches' || !raw ? 'active' : raw) as Tab;
   const m = useFarmMoney();
   const { lots } = useWarehouse();
   const [input, setInput] = useState<Record<string, string>>({});
@@ -35,7 +38,7 @@ export default function Money() {
   const batches = [...(m.batches ?? [])].sort((a, b) => Number(a.status === 'closed') - Number(b.status === 'closed') || b.placedOn.localeCompare(a.placedOn));
   const price = m.price ?? (() => null);
   const open = batches.filter((b) => b.status !== 'closed');
-  const closed = batches.filter((b) => b.status === 'closed');
+  const closed = batches.filter((b) => b.status === 'closed').sort((a, b) => (b.closedAt ?? '').localeCompare(a.closedAt ?? ''));
   const sum = (ids: typeof batches, f: (x: NonNullable<ReturnType<NonNullable<typeof m.byBatch>['get']>>) => number) => ids.reduce((a, b) => a + (m.byBatch?.get(b.id) ? f(m.byBatch.get(b.id)!) : 0), 0);
   const totalDebt = (m.debts ?? []).reduce((a, d) => a + Math.max(0, d.debt ?? 0), 0);
 
@@ -56,44 +59,92 @@ export default function Money() {
         {!online && <div className="banner warn">Нет сети. Финансы хранятся только на сервере — подключитесь.</div>}
         {(msg || m.error) && <div className={`banner ${msg?.ok ? 'ok' : 'bad'}`} role="status">{msg?.text ?? m.error}</div>}
 
-        <div className="grid2 pad">
-          <div className="tile"><div className="l">Прибыль закрытых партий</div><div className={`v ${sum(closed, (x) => x.profit) < 0 ? 'bad-t' : ''}`}>{m.loaded ? signed(sum(closed, (x) => x.profit)) : '…'}</div><div className="small muted">{closed.length} парт.</div></div>
-          <div className="tile"><div className="l">Вложено в идущие</div><div className="v">{m.loaded ? fmtInt(sum(open, (x) => x.totalCost)) : '…'}</div><div className="small muted">{open.length} парт.</div></div>
-          <div className="tile"><div className="l">Долг покупателей</div><div className={`v ${totalDebt ? 'warn-t' : ''}`}>{m.loaded ? fmtInt(totalDebt) : '…'}</div></div>
-          <div className="tile" style={pending.length ? { borderColor: '#E7B98C' } : undefined}><div className="l">Без цены</div><div className={`v ${pending.length ? 'warn-t' : ''}`}>{m.loaded ? pending.length : '…'}</div></div>
-        </div>
-
         <div className="seg pad" role="tablist" aria-label="Разделы финансов">
           {TABS.map(([k, l]) => (
             <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => { setMsg(null); setParams({ tab: k }, { replace: true }); }}>
-              {l}{k === 'prices' && pending.length ? ` · ${pending.length}` : ''}
+              {l}{k === 'prices' && pending.length ? ` · ${pending.length}` : ''}{k === 'active' && m.loaded ? ` · ${open.length}` : ''}{k === 'sold' && m.loaded ? ` · ${closed.length}` : ''}{k === 'debts' && totalDebt ? ` · ${fmtInt(totalDebt)}` : ''}
             </button>
           ))}
         </div>
 
-        {tab === 'batches' && (
-          <div className="section" role="tabpanel" aria-label="Партии">
-            {batches.map((b) => {
-              const x = m.byBatch?.get(b.id);
+        {tab === 'active' && (
+          <div role="tabpanel" aria-label="Идущие партии">
+            {m.loaded && open.length > 0 && (() => {
+              const cost = sum(open, (x) => x.totalCost), placed = sum(open, (x) => x.pnl.placed);
               return (
-                <Link key={b.id} to={`/money/${b.id}`} className="row" style={{ alignItems: 'flex-start', gap: 12 }}>
-                  <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                    <b style={{ fontWeight: 600 }}>{b.number} · {b.houseName}</b>
-                    <span className="small muted">{b.status === 'closed' ? `закрыта ${b.closedAt ? fmtDayShort(b.closedAt.slice(0, 10)) : ''}` : `идёт с ${fmtDayShort(b.placedOn)}`}{x?.unpriced ? ` · без цены: ${x.unpriced}` : ''}</span>
-                    {x && <span className="small num">затраты {fmtInt(x.totalCost)} · выручка {fmtInt(x.revenue)}</span>}
-                  </span>
-                  {x && (
-                    <span className="num" style={{ textAlign: 'right' }}>
-                      <b className={!x.revenue ? 'muted' : x.profit < 0 ? 'bad-t' : 'ok-t'}>{x.revenue ? signed(x.profit) : '—'}</b><br />
-                      <span className="small muted">{x.profitPerKg != null ? `${fmtNum(x.profitPerKg)} /кг` : 'нет сдачи'}</span>
-                    </span>
-                  )}
-                  <span aria-hidden="true">›</span>
-                </Link>
+                <div className="fin-sum pad">
+                  <div className="tile"><div className="l">Вложено в идущие</div><div className="v">{fmtInt(cost)}</div><div className="small muted">сом · {open.length} парт.</div></div>
+                  <div className="tile"><div className="l">На голову</div><div className="v">{placed ? fmtNum(cost / placed) : '—'}</div><div className="small muted">сом · {fmtInt(placed)} посажено</div></div>
+                </div>
               );
-            })}
-            {m.loaded && !batches.length && <div className="row muted">Партий ещё нет. Финансы считаются по партиям блоков.</div>}
-            <Link to="/batches" className="row" style={{ justifyContent: "center", fontWeight: 600 }}>История закрытых партий →</Link>
+            })()}
+            <p className="pad small muted" style={{ margin: 0 }}>Партии, которые сейчас растут: сколько уже вложено. Выручка и прибыль — после продажи, во вкладке «Проданы».</p>
+            <div className="section">
+              {open.map((b) => {
+                const x = m.byBatch?.get(b.id);
+                const day = dayOfAge(b.placedOn, today());
+                return (
+                  <Link key={b.id} to={`/money/${b.id}`} className="row" style={{ alignItems: 'flex-start', gap: 12 }}>
+                    <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                      <b style={{ fontWeight: 600 }}>{b.number} · {b.houseName}</b>
+                      <span className="small muted">день {day} · {stageOf(day).name.toLowerCase()} · посадка {fmtDayShort(b.placedOn)}{x?.unpriced ? <> · <span className="warn-t">без цены: {x.unpriced}</span></> : null}</span>
+                      {x && <span className="small num">цыплята {fmtInt(x.pnl.chicks)} · корм {fmtInt(x.pnl.feed)} · вет. {fmtInt(x.pnl.medicine)} · прочие {fmtInt(x.pnl.other + x.pnl.shared)}</span>}
+                    </span>
+                    {x && (
+                      <span className="num" style={{ textAlign: 'right' }}>
+                        <b>{fmtInt(x.totalCost)}</b><br />
+                        <span className="small muted">{x.pnl.costPerBird != null ? `${fmtNum(x.pnl.costPerBird)} /гол` : 'вложено'}</span>
+                      </span>
+                    )}
+                    <span aria-hidden="true">›</span>
+                  </Link>
+                );
+              })}
+              {m.loaded && !open.length && <div className="row muted">Сейчас партий нет. Новую партию начинают в пустом блоке на «Ферма».</div>}
+              {m.loaded && open.length > 0 && <div className="row" style={{ justifyContent: 'space-between' }}><b>Итого вложено</b><b className="num">{fmtInt(sum(open, (x) => x.totalCost))} сом</b></div>}
+            </div>
+          </div>
+        )}
+
+        {tab === 'sold' && (
+          <div role="tabpanel" aria-label="Проданные партии">
+            {m.loaded && closed.length > 0 && (() => {
+              const rev = sum(closed, (x) => x.revenue), cost = sum(closed, (x) => x.totalCost), kg = sum(closed, (x) => x.pnl.kg);
+              return (
+                <div className="fin-sum pad" style={{ paddingBottom: 12 }}>
+                  <div className="tile"><div className="l">Выручка</div><div className="v">{fmtInt(rev)}</div></div>
+                  <div className="tile"><div className="l">Себестоимость</div><div className="v">{fmtInt(cost)}</div></div>
+                  <div className="tile"><div className="l">Прибыль</div><div className={`v ${rev - cost < 0 ? 'bad-t' : 'ok-t'}`}>{signed(rev - cost)}</div></div>
+                  <div className="tile"><div className="l">Средняя цена</div><div className="v">{kg ? `${fmtNum(rev / kg)}` : '—'}</div><div className="small muted">сом/кг · {fmtInt(kg)} кг</div></div>
+                </div>
+              );
+            })()}
+            <div className="section">
+              {closed.map((b) => {
+                const x = m.byBatch?.get(b.id);
+                return (
+                  <Link key={b.id} to={`/money/${b.id}`} className="row" style={{ alignItems: 'flex-start', gap: 12 }}>
+                    <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                      <b style={{ fontWeight: 600 }}>{b.number} · {b.houseName}</b>
+                      <span className="small muted">продана {b.closedAt ? fmtDayShort(b.closedAt.slice(0, 10)) : ''}{x?.unpriced ? <> · <span className="warn-t">без цены: {x.unpriced}</span></> : null}</span>
+                      {x && (x.pnl.kg
+                        ? <span className="small num">{fmtInt(x.pnl.birdsSold)} гол · {fmtInt(x.pnl.kg)} кг × {x.pnl.pricePerKg != null ? fmtNum(x.pnl.pricePerKg) : '—'} сом/кг</span>
+                        : <span className="small warn-t">закрыта без продажи — откройте, чтобы записать продажу</span>)}
+                      {x && <span className="small num muted">выручка {fmtInt(x.revenue)} · себестоимость {fmtInt(x.totalCost)}</span>}
+                    </span>
+                    {x && (
+                      <span className="num" style={{ textAlign: 'right' }}>
+                        <b className={!x.revenue ? 'muted' : x.profit < 0 ? 'bad-t' : 'ok-t'}>{x.revenue ? signed(x.profit) : '—'}</b><br />
+                        <span className="small muted">{x.profitPerKg != null ? `${fmtNum(x.profitPerKg)} /кг` : 'нет продажи'}</span>
+                      </span>
+                    )}
+                    <span aria-hidden="true">›</span>
+                  </Link>
+                );
+              })}
+              {m.loaded && !closed.length && <div className="row muted">Проданных партий ещё нет. Партия попадает сюда после «Продать и закрыть».</div>}
+              <Link to="/batches" className="row" style={{ justifyContent: 'center', fontWeight: 600 }}>История партий: сохранность, FCR, по блокам →</Link>
+            </div>
           </div>
         )}
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { SETUP_DONE_KEY } from './Setup';
-import { BlockCards, useBlocks } from '../ui/blocks';
+import { BlockStages, useBlocks } from '../ui/blocks';
 import { useOnline, useSignedIn } from '../app';
 import type { HouseToday } from '../api/types';
 import { ApiError } from '../api/types';
@@ -68,7 +68,7 @@ export default function Farm() {
         {!!blocks?.length && (
           <section aria-label="Блоки">
             <div className="pad" style={{ display: 'flex', alignItems: 'center', gap: 8, paddingBottom: 8, paddingTop: 0 }}><h2 style={{ margin: 0, fontSize: 17, flex: 1 }}>Блоки</h2><Link className="btn" to="/batches">История партий</Link></div>
-            <BlockCards blocks={blocks} today={today()} rows={rows} />
+            <BlockStages blocks={blocks} today={today()} rows={rows} />
           </section>
         )}
         {rows && rows.length > 0 && (

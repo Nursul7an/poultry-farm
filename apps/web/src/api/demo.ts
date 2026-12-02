@@ -597,6 +597,16 @@ export class DemoApi implements Api {
       b.status = 'closed'; b.closedAt = new Date().toISOString(); b.result = result ?? null; this.save();
     });
   }
+  reopenBatch(batchId: string) {
+    return this.net(() => {
+      this.head();
+      const b = this.s.batches.find((x) => x.id === batchId);
+      if (!b) throw new ApiError('FORBIDDEN');
+      if (b.status !== 'closed') return;
+      if (this.s.batches.some((x) => x.houseId === b.houseId && x.id !== b.id && x.status !== 'closed')) throw new ApiError('BLOCK_BUSY');
+      b.status = 'open'; b.closedAt = null; b.result = null; this.save();
+    });
+  }
   batches() {
     return this.net((): BatchRow[] => {
       this.head();

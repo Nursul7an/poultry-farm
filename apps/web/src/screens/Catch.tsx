@@ -85,7 +85,7 @@ export default function Catch() {
           {head && <label className="field"><span>Цена за кг живого веса, сом</span><input className="input" inputMode="decimal" value={h.price} onChange={(e) => setH({ ...h, price: e.target.value })} /></label>}
           {birds && kg ? <span className="num">Средняя масса {fmtNum(kg / birds, 3)} кг{head && saleSum ? <> · сумма <b>{fmtInt(saleSum)} сом</b></> : null}</span> : null}
           <button className="btn primary block" onClick={() => void saveHandover()}>Сохранить сдачу</button>
-          <span className="small muted">{head ? 'Цена сохранится в «Деньги»; оплату отметьте там же.' : 'Цену и оплату вносит директор.'}</span>
+          <span className="small muted">{head ? 'Цена сохранится в «Финансы»; оплату отметьте там же.' : 'Цену и оплату вносит директор.'}</span>
         </section>
         <div className="section">
           {handovers.map((x) => <div className="row" key={x.id}><span className="num" style={{ width: 56 }}>{fmtDayShort(x.handedOn)}</span><span style={{ flex: 1 }}>{x.buyer}</span><span className="num">{fmtInt(x.birds)} гол. · {fmtInt(x.kg)} кг</span></div>)}

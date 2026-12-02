@@ -49,7 +49,7 @@ export interface HealthEvent {
 export interface Weighing { id: string; houseBatchId: string; weighedOn: string; method: 'individual' | 'group'; samplesG: number[]; groupTotalG?: number | null; groupBirds?: number | null; n?: number | null; meanG?: number | null; sdG?: number | null; cv?: number | null; editReason?: string | null; createdAt?: string; createdBy?: string | null }
 export interface Handover {
   id: string; houseBatchId: string; handedOn: string; buyer: string; birds: number; kg: number; transportDead?: number; note?: string | null; editReason?: string | null; createdAt?: string; createdBy?: string | null;
-  /** Director only: sale price per kg of live weight, saved to «Деньги» with the record (never shown to workers). */
+  /** Director only: sale price per kg of live weight, saved to «Финансы» with the record (never shown to workers). */
   pricePerKg?: number | null;
 }
 export interface Placement {
@@ -57,7 +57,7 @@ export interface Placement {
   parentAgeWeeks?: number | null; day0WeightG?: number | null; cloacalT?: number | null; cropFill: Record<string, number>; editReason?: string | null;
   /** Only for a new batch, director only: own number instead of the automatic one. */
   batchNumber?: string | null;
-  /** Director only: purchase price per chick (по накладной), saved to «Деньги» with the record. */
+  /** Director only: purchase price per chick (по накладной), saved to «Финансы» with the record. */
   chickPrice?: number | null;
 }
 export interface PhaseChange { houseBatchId: string; phase: 'starter' | 'grower' | 'finisher'; since: string }
@@ -89,8 +89,12 @@ export interface Article { id: string; section: string; title: string; bodyMd: s
 
 export interface BatchInfo { id: string; name: string; status: 'open' | 'catching' | 'closed'; houseId?: string }
 /** Stored with a closed batch (computed by @farm/core batchResult). */
-export interface BatchResultJson { placed: number; losses: number; handedBirds: number; handedKg: number; feedKg: number; days: number | null; survivalPct: number | null; avgWeightKg: number | null; fcr: number | null; epef: number | null; unaccounted: number | null }
-/** One batch of one block, for «Деньги» and reports. */
+export interface BatchResultJson {
+  placed: number; losses: number; handedBirds: number; handedKg: number; feedKg: number; days: number | null; survivalPct: number | null; avgWeightKg: number | null; fcr: number | null; epef: number | null; unaccounted: number | null;
+  /** Financial result at closing (сом). */
+  finance?: { revenue: number; cost: number; profit: number; byCategory: Record<string, number>; pricePerKg: number | null; costPerKg: number | null; profitPerKg: number | null; writtenOff?: boolean };
+}
+/** One batch of one block, for «Финансы» and reports. */
 export interface BatchRow { id: string; number: string; houseId: string; houseName: string; status: 'open' | 'catching' | 'closed'; houseBatchId: string; placedOn: string; placed: number; waybill: number; closedAt: string | null; result: BatchResultJson | null }
 /** A block (кашар) with its current batch, if any, and the last closed one. */
 export interface BlockInfo {
@@ -204,6 +208,8 @@ export interface Api {
   blocks(): Promise<BlockInfo[]>;
   /** Director: the batch is over (after the catch); the block becomes empty. */
   closeBatch(batchId: string, result?: BatchResultJson): Promise<void>;
+  /** Director: a closed batch back to work (e.g. to record its sale), if its block has no other batch running. */
+  reopenBatch(batchId: string): Promise<void>;
   changePin(newPin: string): Promise<void>;
   // Operations (worker on own houses, director on all)
   myHouses(): Promise<MyHouse[]>;

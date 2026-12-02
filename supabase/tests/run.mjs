@@ -421,6 +421,19 @@ await test('feed issued to an empty block waits there and joins the batch starte
   await db.query(`delete from public.house where id = $1`, [e]);
 });
 
+await test('director returns a closed batch to work (to record its sale); not while the block runs another batch', async () => {
+  await as(H, () => db.query('select public.close_batch($1)', [Bp.p2]));
+  await expectError('FORBIDDEN', () => as(A, () => db.query('select public.reopen_batch($1)', [Bp.p2])));
+  const r = (await as(H, () => db.query('select * from public.reopen_batch($1)', [Bp.p2]))).rows[0];
+  eq([r.status, r.closed_at, r.result], ['open', null, null]);
+  await as(A, () => ins('handover', { id: uuid(), house_batch_id: hb.p2, handed_on: today, buyer: 'Мясокомбинат', birds: 10, kg: 25 }));
+  await as(H, () => db.query('select public.close_batch($1)', [Bp.p2]));
+  const other = (await as(A, () => db.query('select * from public.record_placement($1)', [JSON.stringify({ id: uuid(), house_id: houses.p2, placed_on: today, placed: 100 })]))).rows[0];
+  await expectError('BLOCK_BUSY', () => as(H, () => db.query('select public.reopen_batch($1)', [Bp.p2])));
+  await db.query('delete from public.batch where id = $1', [other.batch_id]);
+  await db.query(`update public.batch set status = 'open', closed_at = null where id = $1`, [Bp.p2]);
+});
+
 await test('anon role cannot read anything', async () => {
   await db.query('set role anon');
   await expectError('permission denied', () => db.query('select * from public.daily_log'));

@@ -49,7 +49,7 @@ export default function Farm() {
       <main className="content">
         {(err || !online) && <div className="banner warn" role="status">{!online ? 'Нет сети.' : err} {at ? `Показаны данные за ${fmtTime(at)}.` : ''}</div>}
         {rows === null && !err && <p className="pad muted">Загрузка…</p>}
-        {(loc.state as { switched?: string } | null)?.switched && <div className="banner ok" role="status">Открыта ферма «{(loc.state as { switched: string }).switched}». Блоки, корм, работники и деньги — этой фермы.</div>}
+        {(loc.state as { switched?: string } | null)?.switched && <div className="banner ok" role="status">Открыта ферма «{(loc.state as { switched: string }).switched}». Блоки, корм, работники и финансы — этой фермы.</div>}
         {(loc.state as { closed?: string } | null)?.closed && <div className="banner ok" role="status">Партия {(loc.state as { closed: string }).closed} закрыта. Блок пустой — можно начинать новую партию.</div>}
         {(loc.state as { setupDone?: boolean } | null)?.setupDone && <div className="banner ok" role="status">Ферма настроена. Передайте работникам телефон и PIN.</div>}
         {rows?.length === 0 && houseCount === 0 && (

@@ -52,7 +52,7 @@ export function BlockCards({ blocks, today, rows }: { blocks: BlockInfo[]; today
                 {head && b.last && <Link className="small" to={`/batches?block=${b.houseId}`}>Прошлые партии блока →</Link>}
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button type="button" className="btn" style={{ flex: 1 }} onClick={() => open(b.open!.houseBatchId)}>Открыть блок</button>
-                  {head && <Link className="btn" to={`/batch/${b.open.batchId}/close`}>Закрыть партию</Link>}
+                  {head && <Link className="btn" to={`/batch/${b.open.batchId}/close`}>Продать и закрыть</Link>}
                 </div>
               </>
             ) : (

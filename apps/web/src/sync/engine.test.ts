@@ -149,4 +149,21 @@ describe('SyncEngine', () => {
     const hb = await db.houseBatches.get('hb-9');
     expect([hb!.houseName, hb!.placed, hb!.feedPhase]).toEqual(['П-9', 1000, 'starter']);
   });
+
+  it('a download that started before a new batch was saved and sent does not wipe it out', async () => {
+    const hbList: any[] = [];
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    api.myHouseBatches = async () => [...hbList];
+    api.ops = async () => { await gate; return { feed: [], health: [], weighings: [], handovers: [], issues: [] }; };
+    const slow = sync.refresh(); // sign-in download: house list (empty) already fetched, the rest is slow
+    await new Promise((r) => setTimeout(r, 0));
+    const pl = { id: 'hb-new', houseId: 'h2', placedOn: today, placed: 17050, waybillCount: 17060, transportDead: 10, hatchery: null, parentAgeWeeks: null, day0WeightG: null, cloacalT: null, cropFill: {} };
+    await sync.saveOp('placement', pl);
+    await sync.syncNow(); // sent: the outbox is empty again
+    hbList.push({ houseBatchId: 'hb-new', houseId: 'h2', houseName: 'П-2', placedOn: today, placed: 17050, hasWaterMeter: true, batchName: 'A-2026-01' });
+    release();
+    await slow;
+    expect((await db.houseBatches.get('hb-new'))?.placed).toBe(17050);
+  });
 });

@@ -53,7 +53,7 @@ export default function Farms() {
       <main className="content">
         {!online && <div className="banner warn">Нет сети. Переключать и создавать фермы можно только онлайн.</div>}
         {banner}
-        <p className="pad small muted" style={{ margin: 0 }}>Приложение всегда показывает одну ферму — ту, что открыта (вверху экрана). У каждой фермы свои блоки, работники, склад кормов и деньги. Работник видит только свою ферму.</p>
+        <p className="pad small muted" style={{ margin: 0 }}>Приложение всегда показывает одну ферму — ту, что открыта (вверху экрана). У каждой фермы свои блоки, работники, склад кормов и финансы. Работник видит только свою ферму.</p>
         {farms && <div className="farm-cards pad">{[...farms].sort((a, b) => Number(b.isCurrent) - Number(a.isCurrent)).map(card)}</div>}
         {!farms && <p className="pad muted">{online ? 'Загрузка…' : 'Список ферм появится, когда будет связь'}</p>}
 

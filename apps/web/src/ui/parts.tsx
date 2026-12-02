@@ -68,7 +68,7 @@ export function BottomNav() {
       <nav className="bottomnav" aria-label="Основное меню">
         <NavLink to="/farm"><Icon name="farm" />Ферма</NavLink>
         <NavLink to="/events"><Icon name="events" />События</NavLink>
-        <NavLink to="/money"><Icon name="money" />Деньги</NavLink>
+        <NavLink to="/money"><Icon name="money" />Финансы</NavLink>
         <NavLink to="/feed"><Icon name="feed" />Корм</NavLink>
         <NavLink to="/more"><Icon name="more" />Ещё {badge}</NavLink>
         <NavAccount />

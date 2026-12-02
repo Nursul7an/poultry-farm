@@ -1,11 +1,29 @@
-/** The farm's money, per batch: one load, used by «Деньги», a batch's page and «История партий» (director only). */
+/** The farm's money, per batch: one load, used by «Финансы», a batch's page and «История партий» (director only). */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { batchMoney, splitSharedCosts, type CostCategory } from '@farm/core';
 import { useOnline, useSignedIn } from '../app';
 import type { BatchRow, Cost, OpsBundle, Payment, Price } from '../api/types';
 import { errText } from './people';
 
-export type BatchMoney = ReturnType<typeof batchMoney> & { sharedShare: number; ownCosts: Cost[] };
+export interface Pnl {
+  revenue: number; cost: number; profit: number;
+  chicks: number; feed: number; medicine: number; other: number; shared: number;
+  kg: number; birdsSold: number; placed: number;
+  pricePerKg: number | null; costPerKg: number | null; profitPerKg: number | null;
+  costPerBird: number | null; marginPct: number | null; roiPct: number | null; owed: number; unpriced: number;
+}
+export type BatchMoney = ReturnType<typeof batchMoney> & { sharedShare: number; ownCosts: Cost[]; pnl: Pnl };
+
+/** Profit-and-loss view of a batch: direct costs (chicks, feed, medicine), other own costs, share of shared costs. */
+export function toPnl(m: ReturnType<typeof batchMoney>, ownCosts: number, sharedShare: number, kg: number, birdsSold: number, placed: number): Pnl {
+  const chicks = m.byCategory.chicks ?? 0, feed = m.byCategory.feed ?? 0, medicine = m.byCategory.medicine ?? 0;
+  return {
+    revenue: m.revenue, cost: m.totalCost, profit: m.profit, chicks, feed, medicine, other: ownCosts, shared: sharedShare, kg, birdsSold, placed,
+    pricePerKg: kg ? m.revenue / kg : null, costPerKg: kg ? m.totalCost / kg : null, profitPerKg: kg ? m.profit / kg : null,
+    costPerBird: placed ? m.totalCost / placed : null, marginPct: m.revenue ? (m.profit / m.revenue) * 100 : null, roiPct: m.totalCost ? (m.profit / m.totalCost) * 100 : null,
+    owed: m.owed, unpriced: m.unpriced,
+  };
+}
 
 export function useFarmMoney() {
   const { api } = useSignedIn();
@@ -42,7 +60,9 @@ export function useFarmMoney() {
         sales: sales.map((h) => ({ kg: h.kg, pricePerKg: price('sale', h.id), paid: paidFor(h.id) })),
         placed: b.placed,
       });
-      byBatch.set(b.id, { ...m, sharedShare: shares.reduce((a, s) => a + s.amount, 0), ownCosts });
+      const sharedShare = shares.reduce((a, s) => a + s.amount, 0);
+      const kg = sales.reduce((a, h) => a + h.kg, 0), birdsSold = sales.reduce((a, h) => a + h.birds, 0);
+      byBatch.set(b.id, { ...m, sharedShare, ownCosts, pnl: toPnl(m, ownCosts.reduce((a, c) => a + c.amount, 0), sharedShare, kg, birdsSold, b.placed) });
     }
     const debts = ops.handovers.map((h) => {
       const pr = price('sale', h.id), sum = pr != null ? pr * h.kg : null, paid = paidFor(h.id);

@@ -33,10 +33,10 @@ export default function BatchHistory() {
               </div>
             )}
             <div className="grid2 pad">
-              <div className="tile"><div className="l">Прибыль за {list.length} парт.</div><div className={`v ${profit < 0 ? 'bad-t' : ''}`}>{signed(profit)}</div></div>
-              <div className="tile"><div className="l">Средняя сохранность</div><div className="v">{avg(list.map((b) => b.result?.survivalPct)) != null ? `${fmtNum(avg(list.map((b) => b.result?.survivalPct))!)}%` : '—'}</div></div>
-              <div className="tile"><div className="l">Средний вес</div><div className="v">{avg(list.map((b) => b.result?.avgWeightKg)) != null ? `${fmtNum(avg(list.map((b) => b.result?.avgWeightKg))!, 2)} кг` : '—'}</div></div>
-              <div className="tile"><div className="l">Средняя конверсия</div><div className="v">{avg(list.map((b) => b.result?.fcr)) != null ? fmtNum(avg(list.map((b) => b.result?.fcr))!, 2) : '—'}</div></div>
+              <div className="tile"><div className="l">Прибыль · {list.length} парт.</div><div className={`v ${profit < 0 ? 'bad-t' : 'ok-t'}`}>{signed(profit)}</div><div className="small muted num">выручка {fmtInt(list.reduce((a, b) => a + (m.byBatch?.get(b.id)?.pnl.revenue ?? 0), 0))} · затраты {fmtInt(list.reduce((a, b) => a + (m.byBatch?.get(b.id)?.pnl.cost ?? 0), 0))}</div></div>
+              <div className="tile"><div className="l">Средняя прибыль на кг</div><div className="v">{avg(list.map((b) => m.byBatch?.get(b.id)?.pnl.profitPerKg)) != null ? fmtNum(avg(list.map((b) => m.byBatch?.get(b.id)?.pnl.profitPerKg))!) : '—'}</div><div className="small muted">сом</div></div>
+              <div className="tile"><div className="l">Сохранность · вес</div><div className="v">{avg(list.map((b) => b.result?.survivalPct)) != null ? `${fmtNum(avg(list.map((b) => b.result?.survivalPct))!)}%` : '—'}</div><div className="small muted">{avg(list.map((b) => b.result?.avgWeightKg)) != null ? `${fmtNum(avg(list.map((b) => b.result?.avgWeightKg))!, 2)} кг` : 'вес —'}</div></div>
+              <div className="tile"><div className="l">Средняя конверсия</div><div className="v">{avg(list.map((b) => b.result?.fcr)) != null ? fmtNum(avg(list.map((b) => b.result?.fcr))!, 2) : '—'}</div><div className="small muted">кг корма на кг</div></div>
             </div>
             <div className="section">
               {list.map((b) => {
@@ -50,9 +50,10 @@ export default function BatchHistory() {
                         сохр. {r?.survivalPct != null ? `${fmtNum(r.survivalPct)}%` : '—'} · {r?.avgWeightKg != null ? `${fmtNum(r.avgWeightKg, 2)} кг` : '—'} · FCR {r?.fcr != null ? fmtNum(r.fcr, 2) : '—'} · EPEF {r?.epef != null ? fmtInt(r.epef) : '—'}
                       </span>
                     </span>
-                    <span className="num" style={{ textAlign: 'right' }}>
-                      <b className={x && x.profit < 0 ? 'bad-t' : x?.revenue ? 'ok-t' : ''}>{x?.revenue ? signed(x.profit) : '—'}</b><br />
-                      <span className="small muted">{x?.profitPerKg != null ? `${fmtNum(x.profitPerKg)} /кг` : ''}</span>
+                    <span className="num" style={{ textAlign: 'right', display: 'flex', flexDirection: 'column' }}>
+                      <b className={!x?.pnl.revenue ? 'muted' : x.pnl.profit < 0 ? 'bad-t' : 'ok-t'}>{x?.pnl.revenue ? signed(x.pnl.profit) : 'нет продажи'}</b>
+                      <span className="small muted">{x?.pnl.revenue ? `выручка ${fmtInt(x.pnl.revenue)}` : ''}</span>
+                      <span className="small muted">{x ? `затраты ${fmtInt(x.pnl.cost)}` : ''}</span>
                     </span>
                     <span aria-hidden="true">›</span>
                   </Link>

@@ -296,6 +296,9 @@ export class SupabaseApi implements Api {
   async closeBatch(batchId: string, result?: BatchResultJson) {
     await this.call(() => this.sb.rpc('close_batch', { p_batch: batchId, p_result: result ?? null }));
   }
+  async reopenBatch(batchId: string) {
+    await this.call(() => this.sb.rpc('reopen_batch', { p_batch: batchId }));
+  }
   async batches(): Promise<BatchRow[]> {
     const rows = await this.call(() => this.sb.from('batch').select('id, name, status, closed_at, result, house_id, house:house_id (name), house_batch (id, placed_on, placed, waybill_count)'));
     return (rows as Row[]).filter((b) => b.house_batch?.length).map((b) => ({

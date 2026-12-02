@@ -51,9 +51,9 @@ export default function Money() {
 
   return (
     <>
-      <TopBar title="Деньги" sub="Только директор" />
+      <TopBar title="Финансы" sub="Только директор" />
       <main className="content">
-        {!online && <div className="banner warn">Нет сети. Деньги хранятся только на сервере — подключитесь.</div>}
+        {!online && <div className="banner warn">Нет сети. Финансы хранятся только на сервере — подключитесь.</div>}
         {(msg || m.error) && <div className={`banner ${msg?.ok ? 'ok' : 'bad'}`} role="status">{msg?.text ?? m.error}</div>}
 
         <div className="grid2 pad">
@@ -63,7 +63,7 @@ export default function Money() {
           <div className="tile" style={pending.length ? { borderColor: '#E7B98C' } : undefined}><div className="l">Без цены</div><div className={`v ${pending.length ? 'warn-t' : ''}`}>{m.loaded ? pending.length : '…'}</div></div>
         </div>
 
-        <div className="seg pad" role="tablist" aria-label="Разделы денег">
+        <div className="seg pad" role="tablist" aria-label="Разделы финансов">
           {TABS.map(([k, l]) => (
             <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => { setMsg(null); setParams({ tab: k }, { replace: true }); }}>
               {l}{k === 'prices' && pending.length ? ` · ${pending.length}` : ''}
@@ -92,7 +92,7 @@ export default function Money() {
                 </Link>
               );
             })}
-            {m.loaded && !batches.length && <div className="row muted">Партий ещё нет. Деньги считаются по партиям блоков.</div>}
+            {m.loaded && !batches.length && <div className="row muted">Партий ещё нет. Финансы считаются по партиям блоков.</div>}
             <Link to="/batches" className="row" style={{ justifyContent: "center", fontWeight: 600 }}>История закрытых партий →</Link>
           </div>
         )}

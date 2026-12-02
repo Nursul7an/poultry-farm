@@ -89,10 +89,10 @@ test('treatment blocks an early catch; override with a reason reaches the direct
   await expect(page.getByText(/Лечение: Амоксициллин 10%/)).toBeVisible();
 });
 
-test('«Деньги»: price what is missing, a batch page with its share of shared costs, a cost for one batch, debts', async ({ page }) => {
+test('«Финансы»: price what is missing, a batch page with its share of shared costs, a cost for one batch, debts', async ({ page }) => {
   await signIn(page, /Директор/);
   const year = new Date().getFullYear();
-  await page.getByRole('link', { name: 'Деньги' }).click();
+  await page.getByRole('link', { name: 'Финансы' }).click();
   await page.getByRole('tab', { name: /Нужна цена/ }).click();
   const row = page.getByRole('textbox', { name: /Склад · Рост 48,0 т · Агрокорм ПК-6 Рост: цена за тонну/ });
   await row.fill('38000');
@@ -104,7 +104,7 @@ test('«Деньги»: price what is missing, a batch page with its share of sh
   await page.getByRole('tab', { name: 'Партии' }).click();
   await page.getByRole('link', { name: new RegExp(`C-${year}-01 · Блок C`) }).click();
   await expect(page.getByRole('heading', { name: `Партия C-${year}-01` })).toBeVisible();
-  await expect(page.getByText('в т.ч. доля общих затрат фермы (по посаженным головам)')).toBeVisible();
+  await expect(page.getByText('Доля общих затрат фермы', { exact: false }).first()).toBeVisible();
 
   await page.goto('/money?tab=costs');
   const form = page.getByRole('form', { name: 'Добавить затрату' });
@@ -146,21 +146,42 @@ test('«История партий»: closed batches with result and profit; fi
   await expect(page.getByRole('link', { name: `Партия B-${prev}-07` })).toHaveCount(0);
 });
 
-test('director closes a batch: result shown and kept on the card; the block is empty and the next number follows', async ({ page }) => {
+test('closing a batch = selling it: sale with price per kg, production and financial result, then the block is empty', async ({ page }) => {
   await signIn(page, /Директор/);
   const year = new Date().getFullYear();
   await page.goto('/farm');
-  await page.getByRole('article', { name: 'Блок D' }).getByRole('link', { name: 'Закрыть партию' }).click();
-  await expect(page.getByRole('heading', { name: `Закрыть партию D-${year}-01` })).toBeVisible();
-  await expect(page.getByText('Посажено', { exact: true })).toBeVisible();
-  await expect(page.getByText(/Сдача птицы не записана/)).toBeVisible();
+  await page.getByRole('article', { name: 'Блок D' }).getByRole('link', { name: 'Продать и закрыть' }).click();
+  await expect(page.getByRole('heading', { name: `Продажа и закрытие D-${year}-01` })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Сначала запишите продажу' })).toBeDisabled();
+
+  const sale = page.getByRole('form', { name: 'Новая продажа' });
+  await sale.getByLabel('Покупатель').fill('Мясокомбинат «Ала-Тоо»');
+  await sale.getByLabel('Голов').fill('16000');
+  await sale.getByLabel('Кг живого веса', { exact: true }).fill('24000');
+  await sale.getByLabel('Цена за кг, сом').fill('165');
+  await expect(sale.getByText(/сумма 3\s960\s000 сом/)).toBeVisible();
+  await sale.getByRole('button', { name: 'Записать продажу' }).click();
+  await expect(page.getByText(/Мясокомбинат «Ала-Тоо» · /)).toBeVisible();
+
+  const pnl = page.getByRole('region', { name: '3. Финансовый итог' });
+  await expect(pnl).toContainText('Выручка');
+  await expect(pnl).toContainText('3 960 000');
+  await expect(pnl).toContainText('Итого себестоимость');
+  await expect(pnl).toContainText('Цена продажи, кг');
   await page.getByRole('button', { name: `Закрыть партию D-${year}-01` }).click();
-  await expect(page.getByText(`Партия D-${year}-01 закрыта. Блок пустой`)).toBeVisible();
+
+  // Lands on the batch's finance page; the result is stored with the batch.
+  await expect(page.getByText(`Партия D-${year}-01 закрыта. Итог сохранён`)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Финансовый результат' })).toContainText('165');
+  const stored = (await demo(page)).batches.find((b: any) => b.id === 'batch-4');
+  expect([stored.status, stored.result.finance.revenue, stored.result.handedBirds]).toEqual(['closed', 3960000, 16000]);
+
+  await page.goto('/farm');
   const d = page.getByRole('article', { name: 'Блок D' });
   await expect(d).toContainText(`Прошлая партия D-${year}-01`);
-  await expect(d.getByLabel(`Итог D-${year}-01`)).toContainText('Сохр.');
   await expect(d.getByRole('link', { name: `+ Новая партия D-${year}-02` })).toBeVisible();
-  expect((await demo(page)).batches.find((b: any) => b.id === 'batch-4').status).toBe('closed');
+  await page.goto('/batches');
+  await expect(page.getByRole('link', { name: `Партия D-${year}-01` })).toContainText('выручка 3 960 000');
 
   // The worker of Блок D no longer has it among running blocks; it is offered for a new batch.
   await page.goto('/queue');
@@ -192,4 +213,17 @@ test('worker records weighing (director sees it); an old placement edit is refus
   await signIn(page, /Директор/);
   await page.goto('/events');
   await expect(page.getByText(/Взвешивание: 1\s000 г, 5 гол\., CV 7,2%/)).toBeVisible();
+});
+
+test('a batch closed without a sale can be returned to work to record the sale', async ({ page }) => {
+  await signIn(page, /Директор/);
+  const year = new Date().getFullYear();
+  await page.goto('/farm');
+  await page.getByRole('article', { name: 'Блок C' }).getByRole('link', { name: 'Продать и закрыть' }).click();
+  await page.getByLabel(/Партия списана без продажи/).check();
+  await page.getByRole('button', { name: `Закрыть партию C-${year}-01` }).click();
+  await expect(page.getByText(/закрыта без продажи — выручки нет/)).toBeVisible();
+  await page.getByRole('button', { name: 'Вернуть в работу и записать продажу' }).click();
+  await expect(page.getByRole('heading', { name: `Продажа и закрытие C-${year}-01` })).toBeVisible();
+  expect((await demo(page)).batches.find((b: any) => b.id === 'batch-3').status).toBe('open');
 });

@@ -73,7 +73,7 @@ export function FarmSwitch() {
         <div className="sheet-backdrop" onClick={() => setOpen(false)}>
           <div className="sheet" role="dialog" aria-modal="true" aria-label="Выбор фермы" onClick={(e) => e.stopPropagation()}>
             <h2>Фермы</h2>
-            <p className="small muted" style={{ margin: 0 }}>Приложение показывает одну ферму: её блоки, корм, работников и деньги.</p>
+            <p className="small muted" style={{ margin: 0 }}>Приложение показывает одну ферму: её блоки, корм, работников и финансы.</p>
             {err && <div className="err-text" role="alert">{err}</div>}
             {!online && <div className="small warn-t">Нет сети — сменить ферму можно онлайн.</div>}
             {[...(farms ?? [{ id: session.farm.id, name: session.farm.name, region: session.farm.region ?? null, address: session.farm.address ?? null, blocks: 0, areaM2: 0, birdsPerM2: 17, isCurrent: true }])]
@@ -98,7 +98,7 @@ export function FarmSwitch() {
         <div className="switching" role="status" aria-live="polite">
           <FarmBadge id={busy.id} name={busy.name} size={56} />
           <b style={{ fontSize: 20 }}>Открываю ферму «{busy.name}»…</b>
-          <span className="muted">Загружаю её блоки, корм и деньги</span>
+          <span className="muted">Загружаю её блоки, корм и финансы</span>
         </div>
       )}
     </>

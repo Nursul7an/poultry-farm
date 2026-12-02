@@ -17,6 +17,8 @@ export const CACHE_DAYS = 14;
 export class SyncEngine {
   private running: Promise<void> | null = null;
   private rerun = false;
+  /** Bumped on every local write (save or a sent record): a download that started before it is stale. */
+  private localGen = 0;
   private listeners = new Set<(s: SyncStatus) => void>();
   private status: SyncStatus = { pending: 0, rejected: 0, syncing: false, lastSyncAt: null, lastError: null };
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -44,6 +46,7 @@ export class SyncEngine {
       if (same && same.id !== rec.id) await this.db.outbox.where('logId').equals(same.id).delete();
       await this.db.outbox.add({ kind: 'log', logId: rec.id, payload: rec, status: 'pending', attempts: 0, createdAt: new Date().toISOString() });
       await this.db.drafts.delete(`${rec.houseBatchId}|${rec.productionDay}`);
+      this.localGen++;
     });
     await this.emit();
     void this.syncNow();
@@ -62,6 +65,7 @@ export class SyncEngine {
       else await this.applyToHouseBatch(kind, payload);
       await this.db.outbox.where('logId').equals(key).delete();
       await this.db.outbox.add({ kind, logId: key, payload, status: 'pending', attempts: 0, createdAt: new Date().toISOString() });
+      this.localGen++;
     });
     await this.emit();
     void this.syncNow();
@@ -120,6 +124,7 @@ export class SyncEngine {
               }
             }
             await this.db.outbox.delete(item.seq!);
+            this.localGen++;
           });
           continue;
         }
@@ -132,6 +137,7 @@ export class SyncEngine {
           const newer = await this.db.outbox.where('logId').equals(item.logId).filter((o) => o.seq! > item.seq!).count();
           if (!newer) await this.db.logs.put(stored);
           await this.db.outbox.delete(item.seq!);
+          this.localGen++;
         });
       } catch (e) {
         const err = e instanceof ApiError ? e : new ApiError('UNKNOWN', String(e));
@@ -160,6 +166,12 @@ export class SyncEngine {
 
   /** Download houses and the current batch's logs. Local unsent edits always win over downloaded copies. */
   async refresh(): Promise<void> {
+    // Something saved or sent while downloading: the download may predate it, so fetch again (a few tries).
+    for (let i = 0; i < 3; i++) if (await this.refreshOnce()) return;
+  }
+
+  private async refreshOnce(): Promise<boolean> {
+    const gen = this.localGen;
     const [hbs, mine] = await Promise.all([this.api.myHouseBatches(), this.api.myHouses()]);
     // The whole current batch is small (≤ ~45 days × 4 houses), so cache all of it: live birds need every day.
     const since = hbs.length ? hbs.map((h) => h.placedOn).sort()[0]! : addDays(this.today(), -CACHE_DAYS);
@@ -169,7 +181,9 @@ export class SyncEngine {
     const outbox = await this.db.outbox.toArray();
     const pendingIds = new Set(outbox.map((o) => o.logId));
     const pendingHb = new Set(outbox.filter((o) => ['placement', 'phase', 'catch'].includes(o.kind)).map((o) => o.payload.houseBatchId ?? o.payload.id));
+    let fresh = true;
     await this.db.transaction('rw', [this.db.houseBatches, this.db.logs, this.db.myHouses, this.db.feed, this.db.health, this.db.weighings, this.db.handovers, this.db.feedLots, this.db.feedIssues], async () => {
+      if (gen !== this.localGen) { fresh = false; return; }
       await this.db.myHouses.clear();
       await this.db.myHouses.bulkPut(mine);
       const keep = (await this.db.houseBatches.toArray()).filter((h) => pendingHb.has(h.houseBatchId));
@@ -191,8 +205,10 @@ export class SyncEngine {
         await this.db.logs.put(l);
       }
     });
+    if (!fresh) return false;
     await this.emit();
     void this.refreshKnowledge().catch(() => {});
+    return true;
   }
 
   /** Norms and the handbook are cached on the phone so checks and «Справочник» work offline. */

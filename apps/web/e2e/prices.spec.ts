@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test('director buys chicks with a price per chick: it is in «Деньги» at once', async ({ page }) => {
+test('director buys chicks with a price per chick: it is in «Финансы» at once', async ({ page }) => {
   await signIn(page, /Директор/);
   const year = new Date().getFullYear();
   await page.goto('/farm');

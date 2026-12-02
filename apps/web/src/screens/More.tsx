@@ -38,7 +38,7 @@ export default function More() {
           {item('/queue', 'Отправка и смена PIN', n ? `Ждут отправки: ${n}` : 'Всё отправлено · сменить свой PIN')}
         </div>
         <AppVersion />
-        {!head && <p className="pad small muted">Вы видите только свои блоки. Цены и деньги ведёт директор.</p>}
+        {!head && <p className="pad small muted">Вы видите только свои блоки. Цены и финансы ведёт директор.</p>}
       </main>
     </>
   );

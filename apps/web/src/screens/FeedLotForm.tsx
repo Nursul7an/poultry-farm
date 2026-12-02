@@ -110,7 +110,7 @@ function LotForm({ lot }: { lot?: FeedLot }) {
           <div className="chips" aria-label="Места хранения">{storages.map((s) => <button type="button" key={s} className={`chip${f.storage === s ? ' on' : ''}`} onClick={() => set('storage', s)}>{s}</button>)}</div>
           <label className="field"><span>Примечание</span><input className="input text" value={f.note} placeholder="№ накладной, поставщик, состояние мешков…" onChange={(e) => set('note', e.target.value)} /></label>
           {needReason && <label className="field"><span>Причина исправления</span><input className="input text" value={f.editReason} onChange={(e) => set('editReason', e.target.value)} /></label>}
-          {head && <span className="small muted">Цену за тонну укажите в «Деньги» — работники её не видят.</span>}
+          {head && <span className="small muted">Цену за тонну укажите в «Финансы» — работники её не видят.</span>}
           {err && <div className="err-text" role="alert">{err}</div>}
         </fieldset>
       </main>

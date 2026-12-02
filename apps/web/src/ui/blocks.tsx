@@ -85,8 +85,8 @@ export function BlockCards({ blocks, today, rows }: { blocks: BlockInfo[]; today
 export const STAGES = [
   { key: 'start', name: 'Старт', days: '0–10 дн', from: 0, note: 'стартовый корм, тепло, проверка зоба' },
   { key: 'grow', name: 'Рост', days: '11–24 дн', from: 11, note: 'ростовой корм, взвешивания' },
-  { key: 'finish', name: 'Финиш', days: '25–34 дн', from: 25, note: 'финишный корм, план отлова' },
-  { key: 'ready', name: 'К продаже', days: '35+ дн', from: 35, note: 'отлов и продажа' },
+  { key: 'finish', name: 'Финиш', days: '25–41 дн', from: 25, note: 'финишный корм, план отлова' },
+  { key: 'ready', name: 'К продаже', days: '42+ дн', from: 42, note: 'отлов и продажа' },
 ] as const;
 export function stageOf(day: number) { return [...STAGES].reverse().find((s) => day >= s.from)!; }
 
